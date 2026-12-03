@@ -1,5 +1,8 @@
 pub mod new_session;
 pub mod provider;
+pub mod scan;
+
+use std::io::Write;
 
 use crate::core::session_store;
 use crate::sections;
@@ -26,11 +29,22 @@ pub fn draw() {
     if sessions.is_empty() {
         sections::session_empty::render();
     } else {
-        let rows: Vec<(String, String)> = sessions
+        let rows: Vec<sections::session_list::Row> = sessions
             .iter()
-            .map(|session| (session.portal.clone(), session.mac.clone()))
+            .map(|record| sections::session_list::Row {
+                portal: record.session.portal.clone(),
+                mac: record.session.mac.clone(),
+                scraped: record.status.scraped.clone(),
+            })
             .collect();
         sections::session_list::render(&rows);
     }
     ui::footer(&menu);
+}
+
+pub fn prompt_choice() {
+    println!();
+    println!();
+    print!("{}your Provider is not working, [D]elete / [R]escan > ", ui::MARGIN);
+    let _ = std::io::stdout().flush();
 }

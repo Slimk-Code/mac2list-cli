@@ -47,7 +47,8 @@ fn main() {
             Screen::Mac => match choice.as_str() {
                 "N" => {
                     if let Some((portal, mac)) = screens::mac::new_session::run() {
-                        if let Err(err) = crate::core::session_store::save(&portal, &mac) {
+                        let record = crate::core::session_store::SessionRecord::new(&portal, &mac);
+                        if let Err(err) = crate::core::session_store::save(&record) {
                             println!("  [!] Could not save session: {err}");
                         }
                     }
@@ -81,10 +82,47 @@ fn open_session(choice: &str) -> Option<Screen> {
     }
 
     let sessions = crate::core::session_store::list().ok()?;
-    let session = sessions.get(index - 1)?;
+    let record = sessions.get(index - 1)?;
+    let portal = record.session.portal.clone();
+    let mac = record.session.mac.clone();
 
-    Some(Screen::MacProvider {
-        portal: session.portal.clone(),
-        mac: session.mac.clone(),
-    })
+    if record.status.scraped == "Yes" && record.status.error != "Yes" {
+        return Some(provider_screen(portal, mac));
+    }
+
+    let mut needs_scan = record.status.scraped != "Yes";
+
+    loop {
+        if needs_scan {
+            let ok = screens::mac::scan::run();
+            let error = if ok { "No" } else { "Yes" };
+            let _ = crate::core::session_store::save_status(&portal, &mac, "Yes", error);
+
+            if ok {
+                return Some(Screen::Mac);
+            }
+            needs_scan = false;
+        }
+
+        screens::mac::draw();
+        screens::mac::prompt_choice();
+
+        let mut input = String::new();
+        if std::io::stdin().read_line(&mut input).unwrap_or(0) == 0 {
+            return None;
+        }
+
+        match input.trim().to_uppercase().as_str() {
+            "D" => {
+                let _ = crate::core::session_store::delete(&portal, &mac);
+                return Some(Screen::Mac);
+            }
+            "R" => needs_scan = true,
+            _ => return Some(Screen::Mac),
+        }
+    }
+}
+
+fn provider_screen(portal: String, mac: String) -> Screen {
+    Screen::MacProvider { portal, mac }
 }
