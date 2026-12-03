@@ -86,41 +86,53 @@ fn open_session(choice: &str) -> Option<Screen> {
     let portal = record.session.portal.clone();
     let mac = record.session.mac.clone();
 
-    if record.status.scraped == "Yes" && record.status.error != "Yes" {
-        return Some(provider_screen(portal, mac));
+    if record.status.scraped == "Yes" {
+        if record.status.error != "Yes" {
+            return Some(provider_screen(portal, mac));
+        }
+        return Some(choice_screen(portal, mac));
     }
 
-    let mut needs_scan = record.status.scraped != "Yes";
+    run_scan(&portal, &mac);
+    Some(Screen::Mac)
+}
 
-    loop {
-        if needs_scan {
-            let ok = screens::mac::scan::run();
-            let error = if ok { "No" } else { "Yes" };
-            let _ = crate::core::session_store::save_status(&portal, &mac, "Yes", error);
-
-            if ok {
-                return Some(Screen::Mac);
-            }
-            needs_scan = false;
+fn run_scan(portal: &str, mac: &str) {
+    match screens::mac::scan::run(portal, mac) {
+        Ok(()) => {
+            let _ = crate::core::session_store::save_status(portal, mac, "Yes", "No", "-");
         }
+        Err(error_type) => {
+            let _ =
+                crate::core::session_store::save_status(portal, mac, "Yes", "Yes", &error_type);
+        }
+    }
+}
 
+fn choice_screen(portal: String, mac: String) -> Screen {
+    loop {
         screens::mac::draw();
         screens::mac::prompt_choice();
 
         let mut input = String::new();
         if std::io::stdin().read_line(&mut input).unwrap_or(0) == 0 {
-            return None;
+            break;
         }
 
         match input.trim().to_uppercase().as_str() {
             "D" => {
                 let _ = crate::core::session_store::delete(&portal, &mac);
-                return Some(Screen::Mac);
+                break;
             }
-            "R" => needs_scan = true,
-            _ => return Some(Screen::Mac),
+            "R" => {
+                run_scan(&portal, &mac);
+                break;
+            }
+            _ => break,
         }
     }
+
+    Screen::Mac
 }
 
 fn provider_screen(portal: String, mac: String) -> Screen {

@@ -35,6 +35,8 @@ pub fn draw() {
                 portal: record.session.portal.clone(),
                 mac: record.session.mac.clone(),
                 scraped: record.status.scraped.clone(),
+                error: record.status.error.clone(),
+                error_type: record.status.error_type.clone(),
             })
             .collect();
         sections::session_list::render(&rows);

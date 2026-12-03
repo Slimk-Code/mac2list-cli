@@ -5,12 +5,14 @@ pub struct Row {
     pub portal: String,
     pub mac: String,
     pub scraped: String,
+    pub error: String,
+    pub error_type: String,
 }
 
 pub fn render(rows: &[Row]) {
     let header = format!(
-        "{:<4}{:<24}{:<19}{:<12}{}",
-        "#", "Provider", "MAC", "Expiry", "Health"
+        "{:<4}{:<24}{:<19}{:<8}{}",
+        "#", "Provider", "MAC", "Health", "Expiry"
     );
     println!("{MARGIN}{header}");
     println!("{MARGIN}{}", "-".repeat(FRAME_WIDTH));
@@ -18,18 +20,20 @@ pub fn render(rows: &[Row]) {
     for (index, row) in rows.iter().enumerate() {
         let provider: String = domain_of(&row.portal).chars().take(24).collect();
         let mac: String = row.mac.chars().take(19).collect();
-        let expiry = if row.scraped == "No" {
+        let expiry = if row.error == "Yes" {
+            row.error_type.as_str()
+        } else if row.scraped == "No" {
             "-"
         } else {
-            row.scraped.as_str()
+            "Yes"
         };
         let line = format!(
-            "{:<4}{:<24}{:<19}{:<12}{}",
+            "{:<4}{:<24}{:<19}{:<8}{}",
             index + 1,
             provider,
             mac,
-            expiry,
-            "-"
+            "-",
+            expiry
         );
         println!("{MARGIN}{line}");
     }

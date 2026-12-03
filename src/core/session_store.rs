@@ -22,6 +22,7 @@ pub struct Session {
 pub struct Status {
     pub scraped: String,
     pub error: String,
+    pub error_type: String,
 }
 
 impl SessionRecord {
@@ -35,6 +36,7 @@ impl SessionRecord {
             status: Status {
                 scraped: "No".to_string(),
                 error: "No".to_string(),
+                error_type: "-".to_string(),
             },
         }
     }
@@ -87,6 +89,7 @@ pub fn save_status(
     mac: &str,
     scraped: &str,
     error: &str,
+    error_type: &str,
 ) -> io::Result<PathBuf> {
     let dir = sessions_dir()?;
     let path = dir.join(format!("{}.json", session_id(portal, mac)));
@@ -98,6 +101,7 @@ pub fn save_status(
     };
     record.status.scraped = scraped.to_string();
     record.status.error = error.to_string();
+    record.status.error_type = error_type.to_string();
 
     let json = serde_json::to_string_pretty(&record).map_err(io::Error::other)?;
     fs::write(&path, json)?;
