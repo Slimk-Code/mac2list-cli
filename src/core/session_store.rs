@@ -2,9 +2,9 @@ use std::fs;
 use std::io;
 use std::path::PathBuf;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 pub struct SessionRecord {
     #[serde(rename = "type")]
     pub kind: String,
@@ -55,6 +55,34 @@ pub fn save(portal: &str, mac: &str) -> io::Result<PathBuf> {
     fs::write(&path, json)?;
 
     Ok(path)
+}
+
+pub fn list() -> io::Result<Vec<SessionRecord>> {
+    let dir = sessions_dir()?;
+    if !dir.exists() {
+        return Ok(Vec::new());
+    }
+
+    let mut records = Vec::new();
+    for entry in fs::read_dir(&dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        if path.extension().and_then(|ext| ext.to_str()) != Some("json") {
+            continue;
+        }
+        let Ok(text) = fs::read_to_string(&path) else {
+            continue;
+        };
+        let Ok(record) = serde_json::from_str::<SessionRecord>(&text) else {
+            continue;
+        };
+        if record.kind == "mac" {
+            records.push(record);
+        }
+    }
+
+    records.sort_by(|a, b| a.portal.cmp(&b.portal));
+    Ok(records)
 }
 
 fn sessions_dir() -> io::Result<PathBuf> {

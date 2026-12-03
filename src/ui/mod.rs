@@ -3,11 +3,10 @@ pub const FRAME_WIDTH: usize = 65;
 
 mod footer;
 mod header;
-mod section;
+pub mod sections;
 
 pub use footer::footer;
 pub use header::header;
-pub use section::section;
 
 pub fn clear() {
     #[cfg(windows)]

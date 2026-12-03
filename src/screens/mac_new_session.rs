@@ -1,10 +1,8 @@
 use std::io::Write;
 use std::time::Duration;
 
-use crate::ui::{self, MARGIN};
-
-const TITLE: &str = "Mac2List Advanced v1.2 — Page 1/1 — 0 saved";
-const MENU: &str = "[N] New session | [X] Xtream2List | [Q] Quit";
+use super::mac;
+use crate::ui::MARGIN;
 
 const MSG_PROVIDER_EMPTY: &str = "[!] Provider cannot be empty.";
 const MSG_MAC_EMPTY: &str = "[!] MAC cannot be empty.";
@@ -40,10 +38,7 @@ pub fn run() -> Option<(String, String)> {
 }
 
 fn render(provider: Option<&str>) {
-    ui::clear();
-    ui::header(TITLE);
-    ui::section("No saved sessions.");
-    ui::footer(MENU);
+    mac::draw();
     println!();
     println!();
     if let Some(value) = provider {
