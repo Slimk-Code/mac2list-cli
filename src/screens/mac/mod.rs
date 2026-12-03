@@ -1,6 +1,9 @@
+pub mod new_session;
+pub mod provider;
+
 use crate::core::session_store;
+use crate::sections;
 use crate::ui;
-use crate::ui::sections;
 
 const TITLE_PREFIX: &str = "Mac2List Advanced v1.2 — Page 1/1 — ";
 

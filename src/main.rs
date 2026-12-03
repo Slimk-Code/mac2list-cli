@@ -1,5 +1,6 @@
 mod core;
 mod screens;
+mod sections;
 mod ui;
 
 #[cfg(windows)]
@@ -17,9 +18,9 @@ fn use_utf8_console() {
 #[cfg(not(windows))]
 fn use_utf8_console() {}
 
-#[derive(Clone, Copy)]
 enum Screen {
     Mac,
+    MacProvider { portal: String, mac: String },
     Xtream,
 }
 
@@ -28,8 +29,9 @@ fn main() {
     let mut screen = Screen::Mac;
 
     loop {
-        match screen {
+        match &screen {
             Screen::Mac => screens::mac::render(),
+            Screen::MacProvider { portal, mac } => screens::mac::provider::render(portal, mac),
             Screen::Xtream => screens::xtream::render(),
         }
 
@@ -38,20 +40,51 @@ fn main() {
             break;
         }
 
-        match input.trim().to_uppercase().as_str() {
-            "X" => screen = Screen::Xtream,
-            "M" => screen = Screen::Mac,
-            "N" => {
-                if matches!(screen, Screen::Mac) {
-                    if let Some((portal, mac)) = screens::mac_new_session::run() {
+        let choice = input.trim().to_uppercase();
+        let mut next_screen = None;
+
+        match &screen {
+            Screen::Mac => match choice.as_str() {
+                "N" => {
+                    if let Some((portal, mac)) = screens::mac::new_session::run() {
                         if let Err(err) = crate::core::session_store::save(&portal, &mac) {
                             println!("  [!] Could not save session: {err}");
                         }
                     }
                 }
-            }
-            "Q" => break,
-            _ => {}
+                "X" => next_screen = Some(Screen::Xtream),
+                "Q" => break,
+                other => next_screen = open_session(other),
+            },
+            Screen::MacProvider { .. } => match choice.as_str() {
+                "B" => next_screen = Some(Screen::Mac),
+                "Q" => break,
+                _ => {}
+            },
+            Screen::Xtream => match choice.as_str() {
+                "M" => next_screen = Some(Screen::Mac),
+                "Q" => break,
+                _ => {}
+            },
+        }
+
+        if let Some(next) = next_screen {
+            screen = next;
         }
     }
+}
+
+fn open_session(choice: &str) -> Option<Screen> {
+    let index = choice.parse::<usize>().ok()?;
+    if index == 0 {
+        return None;
+    }
+
+    let sessions = crate::core::session_store::list().ok()?;
+    let session = sessions.get(index - 1)?;
+
+    Some(Screen::MacProvider {
+        portal: session.portal.clone(),
+        mac: session.mac.clone(),
+    })
 }

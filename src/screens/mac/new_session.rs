@@ -1,7 +1,6 @@
 use std::io::Write;
 use std::time::Duration;
 
-use super::mac;
 use crate::ui::MARGIN;
 
 const MSG_PROVIDER_EMPTY: &str = "[!] Provider cannot be empty.";
@@ -38,7 +37,7 @@ pub fn run() -> Option<(String, String)> {
 }
 
 fn render(provider: Option<&str>) {
-    mac::draw();
+    super::draw();
     println!();
     println!();
     if let Some(value) = provider {

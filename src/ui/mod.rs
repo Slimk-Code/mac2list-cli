@@ -3,7 +3,6 @@ pub const FRAME_WIDTH: usize = 65;
 
 mod footer;
 mod header;
-pub mod sections;
 
 pub use footer::footer;
 pub use header::header;
