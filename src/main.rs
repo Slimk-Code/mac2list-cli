@@ -1,3 +1,4 @@
+mod core;
 mod screens;
 mod ui;
 
@@ -16,6 +17,7 @@ fn use_utf8_console() {
 #[cfg(not(windows))]
 fn use_utf8_console() {}
 
+#[derive(Clone, Copy)]
 enum Screen {
     Mac,
     Xtream,
@@ -39,6 +41,15 @@ fn main() {
         match input.trim().to_uppercase().as_str() {
             "X" => screen = Screen::Xtream,
             "M" => screen = Screen::Mac,
+            "N" => {
+                if matches!(screen, Screen::Mac) {
+                    if let Some((portal, mac)) = screens::mac_new_session::run() {
+                        if let Err(err) = crate::core::session_store::save(&portal, &mac) {
+                            println!("  [!] Could not save session: {err}");
+                        }
+                    }
+                }
+            }
             "Q" => break,
             _ => {}
         }
