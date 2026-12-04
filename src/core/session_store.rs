@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 pub struct SessionRecord {
     pub session: Session,
     pub status: Status,
+    #[serde(default, skip_serializing_if = "Data::is_empty")]
+    pub data: Data,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -23,6 +25,85 @@ pub struct Status {
     pub scraped: String,
     pub error: String,
     pub error_type: String,
+    #[serde(default = "default_health")]
+    pub health: String,
+    #[serde(default = "default_expiry")]
+    pub expiry: String,
+}
+
+fn default_health() -> String {
+    "-".to_string()
+}
+
+fn default_expiry() -> String {
+    "-".to_string()
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct Data {
+    #[serde(default)]
+    pub scraped_at: i64,
+    #[serde(default)]
+    pub live: Section,
+    #[serde(default)]
+    pub vod: Section,
+    #[serde(default)]
+    pub series: Section,
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct Section {
+    #[serde(default)]
+    pub grand_total: usize,
+    #[serde(default)]
+    pub categories: Vec<Category>,
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct Category {
+    pub id: String,
+    pub title: String,
+    #[serde(default)]
+    pub total_items: usize,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub fetched: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub failed: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub channels: Vec<Channel>,
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct Channel {
+    pub id: String,
+    pub name: String,
+    pub cmd: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub resolved_url: String,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
+impl Data {
+    pub fn is_empty(&self) -> bool {
+        self.scraped_at == 0
+            && self.live.categories.is_empty()
+            && self.vod.categories.is_empty()
+            && self.series.categories.is_empty()
+    }
+
+    pub fn scraped_sections(&self) -> usize {
+        if self.scraped_at > 0 {
+            return 3;
+        }
+
+        [&self.live, &self.vod, &self.series]
+            .iter()
+            .filter(|section| !section.categories.is_empty())
+            .count()
+    }
 }
 
 impl SessionRecord {
@@ -37,7 +118,10 @@ impl SessionRecord {
                 scraped: "No".to_string(),
                 error: "No".to_string(),
                 error_type: "-".to_string(),
+                health: "-".to_string(),
+                expiry: "-".to_string(),
             },
+            data: Data::default(),
         }
     }
 }
@@ -90,23 +174,31 @@ pub fn save_status(
     scraped: &str,
     error: &str,
     error_type: &str,
+    health: &str,
+    expiry: &str,
 ) -> io::Result<PathBuf> {
-    let dir = sessions_dir()?;
-    let path = dir.join(format!("{}.json", session_id(portal, mac)));
-
-    let mut record = match fs::read_to_string(&path) {
-        Ok(text) => serde_json::from_str::<SessionRecord>(&text)
-            .unwrap_or_else(|_| SessionRecord::new(portal, mac)),
-        Err(_) => SessionRecord::new(portal, mac),
-    };
+    let mut record = load(portal, mac).unwrap_or_else(|| SessionRecord::new(portal, mac));
     record.status.scraped = scraped.to_string();
     record.status.error = error.to_string();
     record.status.error_type = error_type.to_string();
+    record.status.health = health.to_string();
+    record.status.expiry = expiry.to_string();
 
-    let json = serde_json::to_string_pretty(&record).map_err(io::Error::other)?;
-    fs::write(&path, json)?;
+    save(&record)
+}
 
-    Ok(path)
+pub fn save_data(portal: &str, mac: &str, data: &Data) -> io::Result<PathBuf> {
+    let mut record = load(portal, mac).unwrap_or_else(|| SessionRecord::new(portal, mac));
+    record.data = data.clone();
+
+    save(&record)
+}
+
+pub fn load(portal: &str, mac: &str) -> Option<SessionRecord> {
+    let dir = sessions_dir().ok()?;
+    let path = dir.join(format!("{}.json", session_id(portal, mac)));
+    let text = fs::read_to_string(&path).ok()?;
+    serde_json::from_str::<SessionRecord>(&text).ok()
 }
 
 pub fn delete(portal: &str, mac: &str) -> io::Result<()> {

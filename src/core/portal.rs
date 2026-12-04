@@ -40,11 +40,20 @@ impl Portal {
 
     pub fn fetch_json(&self, query: &str) -> Result<Value, String> {
         let url = format!("{}/portal.php?{}", self.base, query);
-        let body = self.get(&url)?;
+        self.fetch_json_at(&url, &[])
+    }
+
+    pub fn fetch_json_pairs(&self, params: &[(&str, &str)]) -> Result<Value, String> {
+        let url = format!("{}/portal.php", self.base);
+        self.fetch_json_at(&url, params)
+    }
+
+    fn fetch_json_at(&self, url: &str, params: &[(&str, &str)]) -> Result<Value, String> {
+        let body = self.get(url, params)?;
         parse_json(&body).ok_or_else(|| "bad body".to_string())
     }
 
-    fn get(&self, url: &str) -> Result<String, String> {
+    fn get(&self, url: &str, params: &[(&str, &str)]) -> Result<String, String> {
         let referer = format!("{}/c/", self.base);
         let cookie = format!(
             "mac={}; stb_lang=en; timezone=Europe%2FLondon",
@@ -61,6 +70,10 @@ impl Portal {
                 .set("Cookie", &cookie)
                 .set("Accept", "*/*")
                 .set("Accept-Language", "en-US,en;q=0.9");
+
+            if !params.is_empty() {
+                request = request.query_pairs(params.iter().copied());
+            }
 
             if !self.token.is_empty() {
                 let auth = format!("Bearer {}", self.token);

@@ -1,4 +1,7 @@
+pub mod fetch;
+pub mod media;
 pub mod new_session;
+pub mod picker;
 pub mod provider;
 pub mod scan;
 
@@ -37,6 +40,8 @@ pub fn draw() {
                 scraped: record.status.scraped.clone(),
                 error: record.status.error.clone(),
                 error_type: record.status.error_type.clone(),
+                health: record.status.health.clone(),
+                expiry: record.status.expiry.clone(),
             })
             .collect();
         sections::session_list::render(&rows);

@@ -7,6 +7,8 @@ pub struct Row {
     pub scraped: String,
     pub error: String,
     pub error_type: String,
+    pub health: String,
+    pub expiry: String,
 }
 
 pub fn render(rows: &[Row]) {
@@ -24,15 +26,17 @@ pub fn render(rows: &[Row]) {
             row.error_type.as_str()
         } else if row.scraped == "No" {
             "-"
+        } else if row.expiry == "-" {
+            "unknown"
         } else {
-            "Yes"
+            row.expiry.as_str()
         };
         let line = format!(
             "{:<4}{:<24}{:<19}{:<8}{}",
             index + 1,
             provider,
             mac,
-            "-",
+            row.health.as_str(),
             expiry
         );
         println!("{MARGIN}{line}");

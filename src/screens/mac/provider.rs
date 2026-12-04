@@ -1,12 +1,126 @@
+use std::io::Write;
+use std::thread::sleep;
+use std::time::Duration;
+
+use crate::core::scrape;
+use crate::core::session_store::{self, Data};
 use crate::core::utils::domain_of;
 use crate::sections;
-use crate::ui;
+use crate::ui::{self, MARGIN};
+
+const MENU: &str = "[S] Setting  |  [A] Auth  |  [B] Back";
 
 pub fn render(portal: &str, mac: &str) {
-    let title = format!("Mac2List Advanced v1.2 — {} — {}", domain_of(portal), mac);
+    let data = load_data(portal, mac);
 
+    show(portal, mac, &data);
+}
+
+pub fn scraped_at(portal: &str, mac: &str) -> i64 {
+    load_data(portal, mac).scraped_at
+}
+
+pub fn prompt_rescrape() {
+    println!();
+    println!();
+    print!("{MARGIN}Provider already scraped. Do you want to re-scrape? [y/n] > ");
+    let _ = std::io::stdout().flush();
+}
+
+pub fn skipped(scraped_at: i64) {
+    println!();
+    println!(
+        "{MARGIN}-> [i] Already scraped {} — nothing changed.",
+        scrape::time_ago(scraped_at)
+    );
+    let _ = std::io::stdout().flush();
+    sleep(Duration::from_millis(1500));
+}
+
+pub fn run_scrape(portal: &str, mac: &str) {
+    let data = load_data(portal, mac);
+
+    show(portal, mac, &data);
+
+    println!();
+    println!();
+    println!("{MARGIN}Executing: Scrape categories");
+    println!();
+
+    let mut bar = |label: &'static str, done: usize, total: usize| {
+        let line = if total == 0 {
+            format!("{MARGIN}-> {label}: fetching categories…")
+        } else {
+            format!("{MARGIN}-> {label}: [{done}/{total}]")
+        };
+
+        print!("\r{:<60}", line);
+        let _ = std::io::stdout().flush();
+    };
+
+    let result = scrape::run(portal, mac, &mut bar);
+
+    print!("\r{}\r", " ".repeat(80));
+    let _ = std::io::stdout().flush();
+
+    match result {
+        Ok(report) => {
+            for (label, reason) in &report.failed {
+                println!("{MARGIN}-> [!] {label} failed — {reason}.");
+            }
+
+            match session_store::save_data(portal, mac, &report.data) {
+                Ok(_) => println!(
+                    "{MARGIN}-> [OK] {}/3 sections scraped — {} ch, {} movies, {} series.",
+                    report.data.scraped_sections(),
+                    report.data.live.grand_total,
+                    report.data.vod.grand_total,
+                    report.data.series.grand_total
+                ),
+                Err(err) => println!("{MARGIN}-> [!] Could not save data — {err}."),
+            }
+        }
+        Err(reason) => println!("{MARGIN}-> [!] Scrape failed — {reason}."),
+    }
+
+    let _ = std::io::stdout().flush();
+    sleep(Duration::from_millis(3000));
+}
+
+fn load_data(portal: &str, mac: &str) -> Data {
+    session_store::load(portal, mac)
+        .map(|record| record.data)
+        .unwrap_or_default()
+}
+
+fn page(portal: &str, mac: &str, data: &Data) {
     ui::clear();
-    ui::header(&title);
-    sections::provider_menu::render();
-    ui::footer("[S] Setting  |  [A] Auth  |  [B] Back");
+    ui::header(&title_of(portal, mac));
+    sections::provider_menu::render(&info_of(data));
+}
+
+fn show(portal: &str, mac: &str, data: &Data) {
+    page(portal, mac, data);
+    ui::footer(MENU);
+}
+
+fn info_of(data: &Data) -> sections::provider_menu::Info {
+    let scraped_sections = data.scraped_sections();
+    let updated = if data.scraped_at > 0 {
+        scrape::time_ago(data.scraped_at)
+    } else {
+        String::new()
+    };
+
+    sections::provider_menu::Info {
+        scraped_sections,
+        updated,
+        live_total: data.live.grand_total,
+        vod_total: data.vod.grand_total,
+        series_total: data.series.grand_total,
+    }
+}
+
+fn title_of(portal: &str, mac: &str) -> String {
+    format!("Mac2List Advanced v1.2 — {} — {}", domain_of(portal), mac)
 }

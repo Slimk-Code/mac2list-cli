@@ -15,3 +15,7 @@ pub fn channel_name_clean(name: &str) -> bool {
     }
     !channel_name_ok(name)
 }
+
+pub fn movie_title_ok(title: &str) -> bool {
+    (2010..=2026).any(|year| title.contains(year.to_string().as_str()))
+}

@@ -1,10 +1,10 @@
-use serde_json::Value;
-
 use crate::core::filters;
 
-use super::{Category, Channel, LiveChannel, LivePage, Scan, StepError};
+use super::{
+    categories_of, extract_cmd, page_items, strip_ffmpeg, Channel, LiveChannel, LivePage, Scan,
+    StepError, MAX_CATEGORIES,
+};
 
-const MAX_CATEGORIES: usize = 50;
 const MAX_CHANNELS: usize = 50;
 
 pub fn categories(scan: &mut Scan) -> Result<String, StepError> {
@@ -44,7 +44,7 @@ pub fn pages(
         );
 
         match scan.portal.fetch_json(&query) {
-            Ok(data) => match page_channels(&data) {
+            Ok(data) => match page_items(&data) {
                 Some(channels) => {
                     pages.push(LivePage {
                         category_id: category.id.clone(),
@@ -120,79 +120,83 @@ pub fn filter(scan: &mut Scan) -> Result<String, StepError> {
     Ok(format!("[OK] {count} live channels."))
 }
 
-fn page_channels(data: &Value) -> Option<Vec<Channel>> {
-    let map = data.as_object()?;
-    match map.get("js") {
-        None => Some(Vec::new()),
-        Some(Value::Object(js)) => Some(
-            js.get("data")
-                .and_then(Value::as_array)
-                .map(|items| items.iter().filter_map(channel_of).collect())
-                .unwrap_or_default(),
-        ),
-        Some(_) => None,
+pub fn resolve(
+    scan: &mut Scan,
+    progress: &mut dyn FnMut(usize, usize, usize),
+) -> Result<String, StepError> {
+    let total = scan.live_channels.len();
+    if total == 0 {
+        return Err(StepError::new("live", "no channel"));
     }
-}
 
-fn channel_of(item: &Value) -> Option<Channel> {
-    let map = item.as_object()?;
-    let name = map
-        .get("name")
-        .or_else(|| map.get("title"))
-        .and_then(value_text)
-        .unwrap_or_default();
-    let cmd = map.get("cmd").and_then(value_text).unwrap_or_default();
-    let logo = map
-        .get("logo")
-        .or_else(|| map.get("stream_icon"))
-        .and_then(value_text)
-        .unwrap_or_default();
-    let id = map
-        .get("id")
-        .or_else(|| map.get("stream_id"))
-        .and_then(value_text)
-        .unwrap_or_default();
+    let mut failed = 0usize;
 
-    Some(Channel {
-        id,
-        name,
-        cmd,
-        logo,
-    })
-}
+    for (index, live) in scan.live_channels.iter_mut().enumerate() {
+        let cmd = live.channel.cmd.clone();
 
-fn categories_of(data: &Value) -> Vec<Category> {
-    let list = match data.get("js") {
-        Some(Value::Array(items)) => items.as_slice(),
-        Some(js) => js
-            .get("data")
-            .and_then(Value::as_array)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]),
-        None => &[],
-    };
+        if cmd.is_empty() {
+            failed += 1;
+            progress(index + 1, total, failed);
+            continue;
+        }
 
-    list.iter()
-        .filter_map(|item| {
-            let id = item
-                .get("id")
-                .or_else(|| item.get("category_id"))
-                .and_then(value_text)?;
-            let title = item
-                .get("title")
-                .or_else(|| item.get("name"))
-                .or_else(|| item.get("category_name"))
-                .and_then(value_text)
-                .unwrap_or_else(|| "Unknown".to_string());
-            Some(Category { id, title })
-        })
-        .collect()
-}
+        let params = [
+            ("type", "itv"),
+            ("action", "create_link"),
+            ("cmd", cmd.as_str()),
+            ("series", ""),
+            ("forced_storage", "undefined"),
+            ("disable_ad", "0"),
+            ("download", "0"),
+            ("JsHttpRequest", "1-xml"),
+        ];
 
-fn value_text(value: &Value) -> Option<String> {
-    match value {
-        Value::String(text) => Some(text.clone()),
-        Value::Number(number) => Some(number.to_string()),
-        _ => None,
+        match scan.portal.fetch_json_pairs(&params) {
+            Ok(data) => match extract_cmd(&data) {
+                Some(server_cmd) => {
+                    let filled = fill_stream_id(&server_cmd, &live.channel.id);
+                    live.channel.resolved_url = strip_ffmpeg(&filled);
+                }
+                None => failed += 1,
+            },
+            Err(_) => failed += 1,
+        }
+
+        progress(index + 1, total, failed);
     }
+
+    let resolved = total - failed;
+    Ok(format!(
+        "[OK] {resolved}/{total} live channels resolved."
+    ))
+}
+
+fn fill_stream_id(url: &str, id: &str) -> String {
+    let bytes = url.as_bytes();
+    let mut search = 0;
+
+    while let Some(found) = url[search..].find("stream=") {
+        let index = search + found;
+        let preceded = index > 0 && matches!(bytes[index - 1], b'?' | b'&');
+
+        if preceded {
+            let value_start = index + "stream=".len();
+            let rest = &url[value_start..];
+            let value_len = rest.find('&').unwrap_or(rest.len());
+
+            if value_len != 0 {
+                return url.to_string();
+            }
+
+            let mut out = String::with_capacity(url.len() + id.len());
+            out.push_str(&url[..value_start]);
+            out.push_str(id);
+            out.push_str(rest);
+            return out;
+        }
+
+        search = index + "stream=".len();
+    }
+
+    url.to_string()
 }
