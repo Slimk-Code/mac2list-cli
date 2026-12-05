@@ -1,24 +1,32 @@
 use crate::ui::{FRAME_WIDTH, MARGIN};
 
-pub struct Row {
-    pub number: usize,
-    pub status: &'static str,
-    pub name: String,
-    pub items: usize,
+pub enum Row {
+    Item {
+        number: usize,
+        status: &'static str,
+        name: String,
+        right: String,
+    },
+    Gap,
 }
 
-pub fn render(rows: &[Row]) {
+pub fn render(rows: &[Row], right_label: &str) {
     let header = format!(
         "{:<4} {:<8} {:<40} {:<10}",
-        "#", "Status", "Name", "Items"
+        "#", "Status", "Name", right_label
     );
     println!("{MARGIN}{header}");
     println!("{MARGIN}{}", "-".repeat(FRAME_WIDTH));
 
     for row in rows {
-        println!(
-            "{MARGIN}{:<4} {:<8} {:<40} {:<10}",
-            row.number, row.status, row.name, row.items
-        );
+        match row {
+            Row::Item {
+                number,
+                status,
+                name,
+                right,
+            } => println!("{MARGIN}{number:<4} {status:<8} {name:<40} {right:<10}"),
+            Row::Gap => println!(),
+        }
     }
 }

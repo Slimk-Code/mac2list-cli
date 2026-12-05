@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::PathBuf;
@@ -29,6 +30,8 @@ pub struct Status {
     pub health: String,
     #[serde(default = "default_expiry")]
     pub expiry: String,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub exported_at: i64,
 }
 
 fn default_health() -> String {
@@ -71,6 +74,8 @@ pub struct Category {
     pub failed: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub channels: Vec<Channel>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub items: Vec<Channel>,
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -80,10 +85,76 @@ pub struct Channel {
     pub cmd: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub resolved_url: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub seasons: Vec<Season>,
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct Season {
+    #[serde(default)]
+    pub season_id: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub episodes: Vec<u32>,
+    #[serde(default)]
+    pub cmd: String,
+    #[serde(default, flatten)]
+    pub resolved: BTreeMap<String, String>,
 }
 
 fn is_false(value: &bool) -> bool {
     !*value
+}
+
+fn is_zero(value: &i64) -> bool {
+    *value == 0
+}
+
+impl Section {
+    pub fn resolved_channels(&self) -> usize {
+        self.categories
+            .iter()
+            .flat_map(|category| category.channels.iter())
+            .filter(|channel| !channel.resolved_url.trim().is_empty())
+            .count()
+    }
+
+    pub fn resolved_items(&self) -> usize {
+        self.categories
+            .iter()
+            .flat_map(|category| category.items.iter())
+            .filter(|item| !item.resolved_url.trim().is_empty())
+            .count()
+    }
+
+    pub fn resolved_series(&self) -> usize {
+        self.categories
+            .iter()
+            .flat_map(|category| category.items.iter())
+            .filter(|item| item.seasons.iter().any(|season| !season.resolved.is_empty()))
+            .count()
+    }
+}
+
+impl Season {
+    /// Season number, derived from `season_id` ("34369:1"), then `name`
+    /// ("Season 1"), then the position in the list.
+    pub fn number(&self, index: usize) -> u32 {
+        if let Some((_, number)) = self.season_id.rsplit_once(':') {
+            if let Ok(number) = number.trim().parse::<u32>() {
+                return number;
+            }
+        }
+
+        if let Some(rest) = self.name.trim().strip_prefix("Season ") {
+            if let Ok(number) = rest.trim().parse::<u32>() {
+                return number;
+            }
+        }
+
+        (index + 1) as u32
+    }
 }
 
 impl Data {
@@ -120,6 +191,7 @@ impl SessionRecord {
                 error_type: "-".to_string(),
                 health: "-".to_string(),
                 expiry: "-".to_string(),
+                exported_at: 0,
             },
             data: Data::default(),
         }
@@ -194,6 +266,13 @@ pub fn save_data(portal: &str, mac: &str, data: &Data) -> io::Result<PathBuf> {
     save(&record)
 }
 
+pub fn mark_exported(portal: &str, mac: &str, at: i64) -> io::Result<PathBuf> {
+    let mut record = load(portal, mac).unwrap_or_else(|| SessionRecord::new(portal, mac));
+    record.status.exported_at = at;
+
+    save(&record)
+}
+
 pub fn load(portal: &str, mac: &str) -> Option<SessionRecord> {
     let dir = sessions_dir().ok()?;
     let path = dir.join(format!("{}.json", session_id(portal, mac)));
@@ -235,14 +314,70 @@ pub fn list() -> io::Result<Vec<SessionRecord>> {
         }
     }
 
-    records.sort_by(|a, b| a.session.portal.cmp(&b.session.portal));
+    records.sort_by(|a, b| {
+        rank(a)
+            .cmp(&rank(b))
+            .then_with(|| a.session.portal.cmp(&b.session.portal))
+            .then_with(|| a.session.mac.cmp(&b.session.mac))
+    });
     Ok(records)
 }
 
-fn sessions_dir() -> io::Result<PathBuf> {
+/// Sort key: usable expiry date first (latest on top), then dateless
+/// sessions, then failures ordered by how early the step failed.
+fn rank(record: &SessionRecord) -> (u8, i64, u8) {
+    if record.status.error == "Yes" {
+        return (2, 0, step_rank(&record.status.error_type));
+    }
+
+    match expiry_key(&record.status.expiry) {
+        Some(key) => (0, -key, 0),
+        None => (1, 0, 0),
+    }
+}
+
+fn expiry_key(expiry: &str) -> Option<i64> {
+    let mut parts = expiry.trim().split('/');
+    let day: i64 = parts.next()?.trim().parse().ok()?;
+    let month: i64 = parts.next()?.trim().parse().ok()?;
+    let year: i64 = parts.next()?.trim().parse().ok()?;
+
+    if parts.next().is_some()
+        || !(1..=31).contains(&day)
+        || !(1..=12).contains(&month)
+        || year <= 0
+    {
+        return None;
+    }
+
+    Some(year * 10_000 + month * 100 + day)
+}
+
+fn step_rank(error_type: &str) -> u8 {
+    let step = error_type
+        .split(" - ")
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .to_lowercase();
+
+    match step.as_str() {
+        "handshake" => 0,
+        "live" => 1,
+        "vod" => 2,
+        "check" => 3,
+        _ => 4,
+    }
+}
+
+pub fn data_dir() -> io::Result<PathBuf> {
     let exe = std::env::current_exe()?;
     let parent = exe
         .parent()
         .ok_or_else(|| io::Error::other("executable has no parent directory"))?;
-    Ok(parent.join("data").join("sessions"))
+    Ok(parent.join("data"))
+}
+
+fn sessions_dir() -> io::Result<PathBuf> {
+    Ok(data_dir()?.join("sessions"))
 }

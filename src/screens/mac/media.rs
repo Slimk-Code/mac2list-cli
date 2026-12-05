@@ -49,21 +49,45 @@ fn rows(kind: MediaKind, data: &Data) -> Vec<sections::media_menu::Row> {
                 ),
             ]
         }
-        MediaKind::Vod => vec![
-            row(
-                "VOD by category (all pages)",
-                format!("0/{} categories", category_count(&data.vod)),
-            ),
-            row("Resolve VOD stream URL", "0/0 movies".to_string()),
-        ],
-        MediaKind::Series => vec![
-            row(
-                "Series by category (all pages)",
-                format!("0/{} categories", category_count(&data.series)),
-            ),
-            row("Episodes list", "0/0 series".to_string()),
-            row("Resolve episode stream URL", "0/0 episodes".to_string()),
-        ],
+        MediaKind::Vod => {
+            let (resolved, movies) = item_count(&data.vod);
+            vec![
+                row(
+                    "VOD by category (all pages)",
+                    format!(
+                        "{}/{} categories",
+                        fetched_count(&data.vod),
+                        category_count(&data.vod)
+                    ),
+                ),
+                row(
+                    "Resolve VOD stream URL",
+                    format!("{resolved}/{movies} movies"),
+                ),
+            ]
+        }
+        MediaKind::Series => {
+            let (fetched_series, total_series) = series_count(&data.series);
+            let (resolved_episodes, total_episodes) = episode_count(&data.series);
+            vec![
+                row(
+                    "Series by category (all pages)",
+                    format!(
+                        "{}/{} categories",
+                        fetched_count(&data.series),
+                        category_count(&data.series)
+                    ),
+                ),
+                row(
+                    "Episodes list",
+                    format!("{fetched_series}/{total_series} series"),
+                ),
+                row(
+                    "Resolve episode stream URL",
+                    format!("{resolved_episodes}/{total_episodes} episodes"),
+                ),
+            ]
+        }
     }
 }
 
@@ -95,6 +119,63 @@ fn channel_count(section: &Section) -> (usize, usize) {
         .flat_map(|category| category.channels.iter())
         .filter(|channel| !channel.resolved_url.is_empty())
         .count();
+
+    (resolved, total)
+}
+
+fn item_count(section: &Section) -> (usize, usize) {
+    let total = section
+        .categories
+        .iter()
+        .map(|category| category.items.len())
+        .sum();
+    let resolved = section
+        .categories
+        .iter()
+        .flat_map(|category| category.items.iter())
+        .filter(|item| !item.resolved_url.is_empty())
+        .count();
+
+    (resolved, total)
+}
+
+fn series_count(section: &Section) -> (usize, usize) {
+    let total = section
+        .categories
+        .iter()
+        .map(|category| category.items.len())
+        .sum();
+    let fetched = section
+        .categories
+        .iter()
+        .flat_map(|category| category.items.iter())
+        .filter(|item| !item.seasons.is_empty())
+        .count();
+
+    (fetched, total)
+}
+
+fn episode_count(section: &Section) -> (usize, usize) {
+    let mut total = 0usize;
+    let mut resolved = 0usize;
+
+    for item in section
+        .categories
+        .iter()
+        .flat_map(|category| category.items.iter())
+    {
+        for season in &item.seasons {
+            total += season.episodes.len();
+            for episode in &season.episodes {
+                if season
+                    .resolved
+                    .contains_key(&format!("resolved_ep_{episode}"))
+                {
+                    resolved += 1;
+                }
+            }
+        }
+    }
 
     (resolved, total)
 }

@@ -32,10 +32,13 @@ enum Screen {
 fn main() {
     use_utf8_console();
     let mut screen = Screen::Mac;
+    let mut list_page = 0usize;
 
     loop {
         match &screen {
-            Screen::Mac => screens::mac::render(),
+            Screen::Mac => {
+                list_page = screens::mac::render(list_page);
+            }
             Screen::MacProvider { portal, mac } => screens::mac::provider::render(portal, mac),
             Screen::MacMedia { portal, mac, kind } => {
                 screens::mac::media::render(*kind, portal, mac)
@@ -53,17 +56,19 @@ fn main() {
 
         match &screen {
             Screen::Mac => match choice.as_str() {
+                "" => list_page = screens::mac::next_page(list_page),
                 "N" => {
                     if let Some((portal, mac)) = screens::mac::new_session::run() {
                         let record = crate::core::session_store::SessionRecord::new(&portal, &mac);
                         if let Err(err) = crate::core::session_store::save(&record) {
                             println!("  [!] Could not save session: {err}");
                         }
+                        list_page = 0;
                     }
                 }
                 "X" => next_screen = Some(Screen::Xtream),
                 "Q" => break,
-                other => next_screen = open_session(other),
+                other => next_screen = open_session(other, &mut list_page),
             },
             Screen::MacProvider { portal, mac } => match choice.as_str() {
                 "1" => {
@@ -101,16 +106,33 @@ fn main() {
                         kind,
                     });
                 }
+                "5" => {
+                    screens::mac::provider::render(portal, mac);
+                    screens::mac::watch::run(portal, mac);
+                }
+                "6" => {
+                    screens::mac::provider::render(portal, mac);
+                    screens::mac::export::run(portal, mac);
+                }
                 "B" => next_screen = Some(Screen::Mac),
                 "Q" => break,
                 _ => {}
             },
             Screen::MacMedia { portal, mac, kind } => match choice.as_str() {
-                "1" => match *kind {
-                    screens::mac::media::MediaKind::Live => {
-                        screens::mac::fetch::run(*kind, portal, mac)
+                "1" => screens::mac::fetch::run(*kind, portal, mac),
+                "2" => match *kind {
+                    screens::mac::media::MediaKind::Live | screens::mac::media::MediaKind::Vod => {
+                        screens::mac::resolve::run(*kind, portal, mac)
                     }
-                    _ => screens::mac::picker::run(*kind, portal, mac),
+                    screens::mac::media::MediaKind::Series => {
+                        screens::mac::episodes::fetch(portal, mac)
+                    }
+                },
+                "3" => match *kind {
+                    screens::mac::media::MediaKind::Series => {
+                        screens::mac::episodes::resolve(portal, mac)
+                    }
+                    _ => {}
                 },
                 "B" => {
                     next_screen = Some(Screen::MacProvider {
@@ -122,7 +144,10 @@ fn main() {
                 _ => {}
             },
             Screen::Xtream => match choice.as_str() {
-                "M" => next_screen = Some(Screen::Mac),
+                "M" => {
+                    list_page = 0;
+                    next_screen = Some(Screen::Mac);
+                }
                 "Q" => break,
                 _ => {}
             },
@@ -134,14 +159,24 @@ fn main() {
     }
 }
 
-fn open_session(choice: &str) -> Option<Screen> {
-    let index = choice.parse::<usize>().ok()?;
-    if index == 0 {
+fn open_session(choice: &str, list_page: &mut usize) -> Option<Screen> {
+    let local = choice.parse::<usize>().ok()?;
+    if local == 0 {
         return None;
     }
 
     let sessions = crate::core::session_store::list().ok()?;
-    let record = sessions.get(index - 1)?;
+    let start = *list_page * screens::mac::PAGE_SIZE;
+    if start >= sessions.len() {
+        return None;
+    }
+
+    let shown = (sessions.len() - start).min(screens::mac::PAGE_SIZE);
+    if local > shown {
+        return None;
+    }
+
+    let record = sessions.get(start + local - 1)?;
     let portal = record.session.portal.clone();
     let mac = record.session.mac.clone();
 
@@ -149,10 +184,11 @@ fn open_session(choice: &str) -> Option<Screen> {
         if record.status.error != "Yes" {
             return Some(provider_screen(portal, mac));
         }
-        return Some(choice_screen(portal, mac));
+        return Some(choice_screen(portal, mac, *list_page));
     }
 
     run_scan(&portal, &mac);
+    *list_page = 0;
     Some(Screen::Mac)
 }
 
@@ -184,9 +220,9 @@ fn run_scan(portal: &str, mac: &str) {
     }
 }
 
-fn choice_screen(portal: String, mac: String) -> Screen {
+fn choice_screen(portal: String, mac: String, page: usize) -> Screen {
     loop {
-        screens::mac::draw();
+        screens::mac::draw(page);
         screens::mac::prompt_choice();
 
         let mut input = String::new();

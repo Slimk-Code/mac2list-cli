@@ -4,20 +4,27 @@ use std::time::Duration;
 use serde_json::Value;
 
 use super::portal::Portal;
-use super::session_store::{self, Channel};
+use super::session_store::{self, Channel, Data, Section};
 use super::steps::item_of;
 
 const ATTEMPTS: usize = 3;
 const RETRY_DELAY_MS: u64 = 1000;
 
+#[derive(Clone, Copy)]
+pub enum Kind {
+    Live,
+    Vod,
+    Series,
+}
+
 pub struct Summary {
     pub ok: usize,
     pub failed: usize,
-    pub channels: usize,
+    pub items: usize,
     pub failed_pages: usize,
 }
 
-/// Progress event emitted around every category fetched by the live engine.
+/// Progress event emitted around every category fetched by the engine.
 pub enum Update {
     Start { index: usize, total: usize },
     Done { failed_pages: usize },
@@ -30,9 +37,10 @@ struct Page {
     failed_pages: usize,
 }
 
-/// Fetch every page of the picked live categories, retry failed pages once,
-/// and save the session after each category.
-pub fn live(
+/// Fetch every page of the picked categories, retry failed pages once, and
+/// save the session after each category.
+pub fn run(
+    kind: Kind,
     portal: &str,
     mac: &str,
     ids: &[String],
@@ -48,7 +56,7 @@ pub fn live(
     let mut summary = Summary {
         ok: 0,
         failed: 0,
-        channels: 0,
+        items: 0,
         failed_pages: 0,
     };
 
@@ -58,12 +66,10 @@ pub fn live(
             total,
         });
 
-        let result = fetch_category(&client, id);
+        let result = fetch_category(kind, &client, id);
         let mut failed_pages = 0usize;
 
-        if let Some(category) = record
-            .data
-            .live
+        if let Some(category) = section_mut(&mut record.data, kind)
             .categories
             .iter_mut()
             .find(|category| &category.id == id)
@@ -71,9 +77,9 @@ pub fn live(
             match result {
                 Ok(page) => {
                     let ok = page.failed_pages == 0;
-                    let channels = page.items.len();
+                    let count = page.items.len();
                     failed_pages = page.failed_pages;
-                    summary.channels += channels;
+                    summary.items += count;
                     summary.failed_pages += failed_pages;
 
                     if ok {
@@ -82,7 +88,7 @@ pub fn live(
                         summary.failed += 1;
                     }
 
-                    category.channels = page.items;
+                    *bucket_mut(category, kind) = page.items;
                     category.total_items = page.total_items;
                     category.fetched = ok;
                     category.failed = !ok;
@@ -102,8 +108,8 @@ pub fn live(
     Ok(summary)
 }
 
-fn fetch_category(client: &Portal, id: &str) -> Result<Page, String> {
-    let first = client.fetch_json(&query(id, 1))?;
+fn fetch_category(kind: Kind, client: &Portal, id: &str) -> Result<Page, String> {
+    let first = client.fetch_json(&kind.query(id, 1))?;
     let mut page = parse_page(&first).ok_or_else(|| "no data".to_string())?;
 
     let per_page = if page.per_page == 0 {
@@ -116,7 +122,7 @@ fn fetch_category(client: &Portal, id: &str) -> Result<Page, String> {
     let mut failed_pages: Vec<usize> = Vec::new();
 
     for number in 2..=pages {
-        match fetch_page(client, id, number) {
+        match fetch_page(kind, client, id, number) {
             Some(items) => page.items.extend(items),
             None => failed_pages.push(number),
         }
@@ -126,7 +132,7 @@ fn fetch_category(client: &Portal, id: &str) -> Result<Page, String> {
         let mut still_failed = Vec::new();
 
         for number in failed_pages {
-            match fetch_page(client, id, number) {
+            match fetch_page(kind, client, id, number) {
                 Some(items) => page.items.extend(items),
                 None => still_failed.push(number),
             }
@@ -147,9 +153,9 @@ fn fetch_category(client: &Portal, id: &str) -> Result<Page, String> {
     })
 }
 
-fn fetch_page(client: &Portal, id: &str, number: usize) -> Option<Vec<Channel>> {
+fn fetch_page(kind: Kind, client: &Portal, id: &str, number: usize) -> Option<Vec<Channel>> {
     for attempt in 0..ATTEMPTS {
-        if let Ok(payload) = client.fetch_json(&query(id, number)) {
+        if let Ok(payload) = client.fetch_json(&kind.query(id, number)) {
             if let Some(page) = parse_page(&payload) {
                 if !page.items.is_empty() {
                     return Some(page.items);
@@ -187,6 +193,7 @@ fn stored(channel: super::steps::Channel) -> Channel {
         name: channel.name,
         cmd: channel.cmd,
         resolved_url: String::new(),
+        seasons: Vec::new(),
     }
 }
 
@@ -199,6 +206,33 @@ fn number(value: Option<&Value>) -> Option<usize> {
         .or_else(|| value.as_str().and_then(|text| text.trim().parse().ok()))
 }
 
-fn query(id: &str, page: usize) -> String {
-    format!("type=itv&action=get_ordered_list&genre={id}&p={page}&JsHttpRequest=1-xml")
+fn section_mut(data: &mut Data, kind: Kind) -> &mut Section {
+    match kind {
+        Kind::Live => &mut data.live,
+        Kind::Vod => &mut data.vod,
+        Kind::Series => &mut data.series,
+    }
+}
+
+fn bucket_mut(category: &mut session_store::Category, kind: Kind) -> &mut Vec<Channel> {
+    match kind {
+        Kind::Live => &mut category.channels,
+        Kind::Vod | Kind::Series => &mut category.items,
+    }
+}
+
+impl Kind {
+    fn query(&self, id: &str, page: usize) -> String {
+        match self {
+            Kind::Live => format!(
+                "type=itv&action=get_ordered_list&genre={id}&p={page}&JsHttpRequest=1-xml"
+            ),
+            Kind::Vod => format!(
+                "type=vod&action=get_ordered_list&category={id}&fav=0&sortby=added&hd=0&p={page}&JsHttpRequest=1-xml"
+            ),
+            Kind::Series => format!(
+                "type=series&action=get_ordered_list&category={id}&fav=0&sortby=added&hd=0&p={page}&JsHttpRequest=1-xml"
+            ),
+        }
+    }
 }

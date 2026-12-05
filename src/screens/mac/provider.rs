@@ -70,13 +70,16 @@ pub fn run_scrape(portal: &str, mac: &str) {
             }
 
             match session_store::save_data(portal, mac, &report.data) {
-                Ok(_) => println!(
-                    "{MARGIN}-> [OK] {}/3 sections scraped — {} ch, {} movies, {} series.",
-                    report.data.scraped_sections(),
-                    report.data.live.grand_total,
-                    report.data.vod.grand_total,
-                    report.data.series.grand_total
-                ),
+                Ok(_) => {
+                    let _ = session_store::mark_exported(portal, mac, 0);
+                    println!(
+                        "{MARGIN}-> [OK] {}/3 sections scraped — {} ch, {} movies, {} series.",
+                        report.data.scraped_sections(),
+                        report.data.live.grand_total,
+                        report.data.vod.grand_total,
+                        report.data.series.grand_total
+                    )
+                }
                 Err(err) => println!("{MARGIN}-> [!] Could not save data — {err}."),
             }
         }
@@ -96,7 +99,7 @@ fn load_data(portal: &str, mac: &str) -> Data {
 fn page(portal: &str, mac: &str, data: &Data) {
     ui::clear();
     ui::header(&title_of(portal, mac));
-    sections::provider_menu::render(&info_of(data));
+    sections::provider_menu::render(&info_of(portal, mac, data));
 }
 
 fn show(portal: &str, mac: &str, data: &Data) {
@@ -104,7 +107,7 @@ fn show(portal: &str, mac: &str, data: &Data) {
     ui::footer(MENU);
 }
 
-fn info_of(data: &Data) -> sections::provider_menu::Info {
+fn info_of(portal: &str, mac: &str, data: &Data) -> sections::provider_menu::Info {
     let scraped_sections = data.scraped_sections();
     let updated = if data.scraped_at > 0 {
         scrape::time_ago(data.scraped_at)
@@ -112,12 +115,26 @@ fn info_of(data: &Data) -> sections::provider_menu::Info {
         String::new()
     };
 
+    let live_resolved = data.live.resolved_channels();
+    let vod_resolved = data.vod.resolved_items();
+    let series_resolved = data.series.resolved_series();
+    let exported = session_store::load(portal, mac)
+        .map(|record| record.status.exported_at > 0)
+        .unwrap_or(false);
+
     sections::provider_menu::Info {
         scraped_sections,
         updated,
+        live_resolved,
         live_total: data.live.grand_total,
+        vod_resolved,
         vod_total: data.vod.grand_total,
+        series_resolved,
         series_total: data.series.grand_total,
+        watch_live: live_resolved,
+        watch_vod: vod_resolved,
+        watch_series: series_resolved,
+        exported,
     }
 }
 

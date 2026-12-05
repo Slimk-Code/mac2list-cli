@@ -1,9 +1,13 @@
+pub mod episodes;
+pub mod export;
 pub mod fetch;
 pub mod media;
 pub mod new_session;
 pub mod picker;
 pub mod provider;
+pub mod resolve;
 pub mod scan;
+pub mod watch;
 
 use std::io::Write;
 
@@ -11,20 +15,36 @@ use crate::core::session_store;
 use crate::sections;
 use crate::ui;
 
-const TITLE_PREFIX: &str = "Mac2List Advanced v1.2 — Page 1/1 — ";
+pub const PAGE_SIZE: usize = 15;
 
-pub fn render() {
-    draw();
+pub fn render(page: usize) -> usize {
+    draw(page)
 }
 
-pub fn draw() {
+pub fn draw(page: usize) -> usize {
     let sessions = session_store::list().unwrap_or_default();
     let count = sessions.len();
-    let title = format!("{TITLE_PREFIX}{count} saved");
+    let pages = count.div_ceil(PAGE_SIZE).max(1);
+    let page = page.min(pages - 1);
+
+    let start = page * PAGE_SIZE;
+    let end = (start + PAGE_SIZE).min(count);
+    let shown = end - start;
+
+    let title = format!(
+        "Mac2List Advanced v1.2 — Page {}/{} — {} saved",
+        page + 1,
+        pages,
+        count
+    );
     let menu = if count == 0 {
         "[N] New session | [X] Xtream2List | [Q] Quit".to_string()
+    } else if pages > 1 {
+        format!(
+            "[Enter] Next page | [1-{shown}] Scan # | [N] New session | [X] Xtream2List | [Q] Quit"
+        )
     } else {
-        format!("[1-{count}] Scan # | [N] New session | [X] Xtream2List | [Q] Quit")
+        format!("[1-{shown}] Scan # | [N] New session | [X] Xtream2List | [Q] Quit")
     };
 
     ui::clear();
@@ -32,7 +52,7 @@ pub fn draw() {
     if sessions.is_empty() {
         sections::session_empty::render();
     } else {
-        let rows: Vec<sections::session_list::Row> = sessions
+        let rows: Vec<sections::session_list::Row> = sessions[start..end]
             .iter()
             .map(|record| sections::session_list::Row {
                 portal: record.session.portal.clone(),
@@ -47,6 +67,20 @@ pub fn draw() {
         sections::session_list::render(&rows);
     }
     ui::footer(&menu);
+
+    page
+}
+
+/// Next page index, wrapping back to the first page.
+pub fn next_page(page: usize) -> usize {
+    let count = session_store::list().map(|list| list.len()).unwrap_or(0);
+    let pages = count.div_ceil(PAGE_SIZE).max(1);
+
+    if pages <= 1 {
+        0
+    } else {
+        (page + 1) % pages
+    }
 }
 
 pub fn prompt_choice() {

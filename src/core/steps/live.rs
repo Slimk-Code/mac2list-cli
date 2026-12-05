@@ -171,7 +171,7 @@ pub fn resolve(
     ))
 }
 
-fn fill_stream_id(url: &str, id: &str) -> String {
+pub(crate) fn fill_stream_id(url: &str, id: &str) -> String {
     let bytes = url.as_bytes();
     let mut search = 0;
 

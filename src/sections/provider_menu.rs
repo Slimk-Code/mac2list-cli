@@ -4,9 +4,16 @@ use crate::ui::{FRAME_WIDTH, MARGIN};
 pub struct Info {
     pub scraped_sections: usize,
     pub updated: String,
+    pub live_resolved: usize,
     pub live_total: usize,
+    pub vod_resolved: usize,
     pub vod_total: usize,
+    pub series_resolved: usize,
     pub series_total: usize,
+    pub watch_live: usize,
+    pub watch_vod: usize,
+    pub watch_series: usize,
+    pub exported: bool,
 }
 
 pub fn render(info: &Info) {
@@ -24,25 +31,29 @@ pub fn render(info: &Info) {
     println!(
         "{MARGIN}[2] {:<35}   {}",
         "Live Channels",
-        item_status(info.live_total, "ch")
+        item_status(info.live_resolved, info.live_total, "ch")
     );
     println!(
         "{MARGIN}[3] {:<35}   {}",
         "VOD Movies",
-        item_status(info.vod_total, "movies")
+        item_status(info.vod_resolved, info.vod_total, "movies")
     );
     println!(
         "{MARGIN}[4] {:<35}   {}",
         "Series",
-        item_status(info.series_total, "series")
+        item_status(info.series_resolved, info.series_total, "series")
     );
     println!();
 
     println!(
-        "{MARGIN}[5] {:<35}   {}",
-        "Watch", "0 ch, 0 movies, 0 series"
+        "{MARGIN}[5] {:<35}   {} ch, {} movies, {} series",
+        "Watch", info.watch_live, info.watch_vod, info.watch_series
     );
-    println!("{MARGIN}[6] {:<35}   {}", "Export to m3u", "Ready");
+    println!(
+        "{MARGIN}[6] {:<35}   {}",
+        "Export to m3u",
+        if info.exported { "Exported" } else { "Ready" }
+    );
 }
 
 fn scrape_status(info: &Info) -> String {
@@ -53,10 +64,10 @@ fn scrape_status(info: &Info) -> String {
     }
 }
 
-fn item_status(total: usize, unit: &str) -> String {
+fn item_status(resolved: usize, total: usize, unit: &str) -> String {
     if total == 0 {
         "Not fetched".to_string()
     } else {
-        format!("0/{total} {unit}")
+        format!("{resolved}/{total} {unit}")
     }
 }

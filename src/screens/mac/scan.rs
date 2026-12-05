@@ -31,7 +31,7 @@ pub fn run(portal: &str, mac: &str) -> Outcome {
     let mut health = "-".to_string();
 
     for (code, name) in STEPS.iter().copied() {
-        draw();
+        draw(0);
         println!();
         println!();
         println!("{MARGIN}Executing: {code} — {name}");

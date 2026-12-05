@@ -109,6 +109,7 @@ fn fetch_section(
             fetched: false,
             failed: false,
             channels: Vec::new(),
+            items: Vec::new(),
         })
         .collect();
 

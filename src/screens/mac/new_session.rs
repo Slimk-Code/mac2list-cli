@@ -37,7 +37,7 @@ pub fn run() -> Option<(String, String)> {
 }
 
 fn render(provider: Option<&str>) {
-    super::draw();
+    super::draw(0);
     println!();
     println!();
     if let Some(value) = provider {
