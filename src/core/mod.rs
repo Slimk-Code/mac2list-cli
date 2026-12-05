@@ -1,11 +1,13 @@
+pub mod client;
 pub mod episodes;
 pub mod filters;
 pub mod fetch;
+pub mod mac_portal;
 pub mod m3u;
-pub mod portal;
 pub mod resolve;
 pub mod scrape;
 pub mod session_store;
 pub mod settings;
 pub mod steps;
 pub mod utils;
+pub mod xtream_portal;

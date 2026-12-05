@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use super::portal::Portal;
+use super::client::Client;
 use super::session_store::{self, Channel, Data, Section};
 use super::steps::item_of;
 
@@ -49,7 +49,7 @@ pub fn run(
     let mut record =
         session_store::load(portal, mac).ok_or_else(|| "session not found".to_string())?;
 
-    let mut client = Portal::new(portal, mac);
+    let mut client = Client::new(portal, mac);
     client.handshake()?;
 
     let total = ids.len();
@@ -108,7 +108,7 @@ pub fn run(
     Ok(summary)
 }
 
-fn fetch_category(kind: Kind, client: &Portal, id: &str) -> Result<Page, String> {
+fn fetch_category(kind: Kind, client: &Client, id: &str) -> Result<Page, String> {
     let first = client.fetch_json(&kind.query(id, 1))?;
     let mut page = parse_page(&first).ok_or_else(|| "no data".to_string())?;
 
@@ -153,7 +153,7 @@ fn fetch_category(kind: Kind, client: &Portal, id: &str) -> Result<Page, String>
     })
 }
 
-fn fetch_page(kind: Kind, client: &Portal, id: &str, number: usize) -> Option<Vec<Channel>> {
+fn fetch_page(kind: Kind, client: &Client, id: &str, number: usize) -> Option<Vec<Channel>> {
     for attempt in 0..ATTEMPTS {
         if let Ok(payload) = client.fetch_json(&kind.query(id, number)) {
             if let Some(page) = parse_page(&payload) {

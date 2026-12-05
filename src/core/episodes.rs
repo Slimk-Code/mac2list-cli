@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
-use super::portal::Portal;
+use super::client::Client;
 use super::session_store::{self, Channel, Data, Season};
 use super::steps::{extract_cmd, strip_ffmpeg, value_text};
 
@@ -34,7 +34,7 @@ pub fn fetch(
     let mut record =
         session_store::load(portal, mac).ok_or_else(|| "session not found".to_string())?;
 
-    let mut client = Portal::new(portal, mac);
+    let mut client = Client::new(portal, mac);
     client.handshake()?;
 
     let total = ids.len();
@@ -81,7 +81,7 @@ pub fn resolve(
     let mut record =
         session_store::load(portal, mac).ok_or_else(|| "session not found".to_string())?;
 
-    let mut client = Portal::new(portal, mac);
+    let mut client = Client::new(portal, mac);
     client.handshake()?;
 
     let jobs = jobs_for(&record.data, ids);
@@ -123,7 +123,7 @@ pub fn episode_total(data: &Data, ids: &[String]) -> usize {
         .sum()
 }
 
-fn fetch_one(client: &Portal, id: &str) -> Result<Vec<Season>, ()> {
+fn fetch_one(client: &Client, id: &str) -> Result<Vec<Season>, ()> {
     let query = format!(
         "type=series&action=get_ordered_list&movie_id={id}\
          &season_id=0&episode_id=0&row=0&JsHttpRequest=1-xml"
@@ -133,7 +133,7 @@ fn fetch_one(client: &Portal, id: &str) -> Result<Vec<Season>, ()> {
     Ok(seasons_of(&payload))
 }
 
-fn resolve_job(client: &Portal, data: &mut Data, job: &Job) -> Result<(), ()> {
+fn resolve_job(client: &Client, data: &mut Data, job: &Job) -> Result<(), ()> {
     if job.cmd.is_empty() {
         return Err(());
     }

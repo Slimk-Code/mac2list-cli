@@ -2,7 +2,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
 
-use super::portal::Portal;
+use super::client::Client;
 use super::session_store::{Category, Data, Section};
 use super::steps::categories_of;
 
@@ -54,7 +54,7 @@ pub fn run(
     mac: &str,
     progress: &mut dyn FnMut(&'static str, usize, usize),
 ) -> Result<Report, String> {
-    let mut client = Portal::new(portal, mac);
+    let mut client = Client::new(portal, mac);
     client.handshake()?;
 
     let mut data = Data::default();
@@ -92,7 +92,7 @@ pub fn run(
 }
 
 fn fetch_section(
-    client: &Portal,
+    client: &Client,
     kind: Kind,
     progress: &mut dyn FnMut(&'static str, usize, usize),
 ) -> Result<Section, String> {
@@ -158,7 +158,7 @@ fn fetch_section(
     })
 }
 
-fn probe(client: &Portal, kind: &Kind, id: &str) -> Option<usize> {
+fn probe(client: &Client, kind: &Kind, id: &str) -> Option<usize> {
     let payload = client.fetch_json(&kind.probe_query(id)).ok()?;
     total_items(&payload)
 }

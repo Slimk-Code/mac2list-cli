@@ -19,6 +19,8 @@ pub struct Session {
     pub kind: String,
     pub portal: String,
     pub mac: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub password: String,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -179,11 +181,20 @@ impl Data {
 
 impl SessionRecord {
     pub fn new(portal: &str, mac: &str) -> Self {
+        Self::with_session("mac", portal, &mac.trim().to_uppercase(), "")
+    }
+
+    pub fn new_xtream(portal: &str, username: &str, password: &str) -> Self {
+        Self::with_session("xtream", portal, username.trim(), password.trim())
+    }
+
+    fn with_session(kind: &str, portal: &str, account: &str, password: &str) -> Self {
         Self {
             session: Session {
-                kind: "mac".to_string(),
+                kind: kind.to_string(),
                 portal: portal.trim().to_string(),
-                mac: mac.trim().to_uppercase(),
+                mac: account.to_string(),
+                password: password.to_string(),
             },
             status: Status {
                 scraped: "No".to_string(),
@@ -290,7 +301,7 @@ pub fn delete(portal: &str, mac: &str) -> io::Result<()> {
     }
 }
 
-pub fn list() -> io::Result<Vec<SessionRecord>> {
+pub fn list(kind: &str) -> io::Result<Vec<SessionRecord>> {
     let dir = sessions_dir()?;
     if !dir.exists() {
         return Ok(Vec::new());
@@ -309,7 +320,7 @@ pub fn list() -> io::Result<Vec<SessionRecord>> {
         let Ok(record) = serde_json::from_str::<SessionRecord>(&text) else {
             continue;
         };
-        if record.session.kind == "mac" {
+        if record.session.kind == kind {
             records.push(record);
         }
     }

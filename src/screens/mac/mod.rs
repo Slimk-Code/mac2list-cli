@@ -22,7 +22,7 @@ pub fn render(page: usize) -> usize {
 }
 
 pub fn draw(page: usize) -> usize {
-    let sessions = session_store::list().unwrap_or_default();
+    let sessions = session_store::list("mac").unwrap_or_default();
     let count = sessions.len();
     let pages = count.div_ceil(PAGE_SIZE).max(1);
     let page = page.min(pages - 1);
@@ -73,7 +73,9 @@ pub fn draw(page: usize) -> usize {
 
 /// Next page index, wrapping back to the first page.
 pub fn next_page(page: usize) -> usize {
-    let count = session_store::list().map(|list| list.len()).unwrap_or(0);
+    let count = session_store::list("mac")
+        .map(|list| list.len())
+        .unwrap_or(0);
     let pages = count.div_ceil(PAGE_SIZE).max(1);
 
     if pages <= 1 {

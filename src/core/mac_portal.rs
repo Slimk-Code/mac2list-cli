@@ -10,7 +10,7 @@ const TIMEOUT_SECS: u64 = 15;
 const HANDSHAKE_ATTEMPTS: usize = 3;
 const MAX_REDIRECTS: usize = 5;
 
-pub struct Portal {
+pub struct MacPortal {
     base: String,
     mac: String,
     agent: ureq::Agent,
@@ -18,7 +18,7 @@ pub struct Portal {
     cookies: RefCell<HashMap<String, String>>,
 }
 
-impl Portal {
+impl MacPortal {
     pub fn new(portal: &str, mac: &str) -> Self {
         let agent = ureq::AgentBuilder::new()
             .timeout(Duration::from_secs(TIMEOUT_SECS))

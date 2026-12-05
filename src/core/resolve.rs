@@ -1,4 +1,4 @@
-use super::portal::Portal;
+use super::client::Client;
 use super::session_store::{self, Category, Channel, Data, Section};
 use super::steps::{extract_cmd, live::fill_stream_id, strip_ffmpeg};
 
@@ -36,7 +36,7 @@ pub fn run(
     let mut record =
         session_store::load(portal, mac).ok_or_else(|| "session not found".to_string())?;
 
-    let mut client = Portal::new(portal, mac);
+    let mut client = Client::new(portal, mac);
     client.handshake()?;
 
     let total = targets.len();
@@ -65,7 +65,7 @@ pub fn run(
 
 fn resolve_one(
     kind: Kind,
-    client: &Portal,
+    client: &Client,
     data: &mut Data,
     target: &Target,
 ) -> Result<(), ()> {

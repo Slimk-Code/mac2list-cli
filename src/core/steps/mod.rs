@@ -6,10 +6,10 @@ pub mod vod;
 
 use serde_json::Value;
 
-use crate::core::portal::Portal;
+use crate::core::client::Client;
 
 pub struct Scan {
-    pub portal: Portal,
+    pub portal: Client,
     pub live_categories: Vec<Category>,
     pub live_pages: Vec<LivePage>,
     #[allow(dead_code)]
@@ -66,7 +66,7 @@ pub struct VodMovie {
 impl Scan {
     pub fn new(portal: &str, mac: &str) -> Self {
         Self {
-            portal: Portal::new(portal, mac),
+            portal: Client::new(portal, mac),
             live_categories: Vec::new(),
             live_pages: Vec::new(),
             live_channels: Vec::new(),

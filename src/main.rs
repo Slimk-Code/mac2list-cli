@@ -27,6 +27,12 @@ enum Screen {
         kind: screens::mac::media::MediaKind,
     },
     Xtream,
+    XtreamProvider { portal: String, username: String },
+    XtreamMedia {
+        portal: String,
+        username: String,
+        kind: screens::xtream::media::MediaKind,
+    },
 }
 
 fn main() {
@@ -43,7 +49,17 @@ fn main() {
             Screen::MacMedia { portal, mac, kind } => {
                 screens::mac::media::render(*kind, portal, mac)
             }
-            Screen::Xtream => screens::xtream::render(),
+            Screen::Xtream => {
+                list_page = screens::xtream::render(list_page);
+            }
+            Screen::XtreamProvider { portal, username } => {
+                screens::xtream::provider::render(portal, username)
+            }
+            Screen::XtreamMedia {
+                portal,
+                username,
+                kind,
+            } => screens::xtream::media::render(*kind, portal, username),
         }
 
         let mut input = String::new();
@@ -144,11 +160,87 @@ fn main() {
                 _ => {}
             },
             Screen::Xtream => match choice.as_str() {
+                "" => list_page = screens::xtream::next_page(list_page),
+                "N" => {
+                    if let Some((portal, username, password)) =
+                        screens::xtream::new_session::run()
+                    {
+                        let record = crate::core::session_store::SessionRecord::new_xtream(
+                            &portal, &username, &password,
+                        );
+                        if let Err(err) = crate::core::session_store::save(&record) {
+                            println!("  [!] Could not save session: {err}");
+                        }
+                        list_page = 0;
+                    }
+                }
                 "M" => {
                     list_page = 0;
                     next_screen = Some(Screen::Mac);
                 }
                 "Q" => break,
+                other => next_screen = open_xtream_session(other, &mut list_page),
+            },
+            Screen::XtreamProvider { portal, username } => match choice.as_str() {
+                "1" => {
+                    let scraped_at = screens::xtream::provider::scraped_at(portal, username);
+
+                    if scraped_at > 0 {
+                        screens::xtream::provider::render(portal, username);
+                        screens::xtream::provider::prompt_rescrape();
+
+                        let mut answer = String::new();
+                        if std::io::stdin().read_line(&mut answer).unwrap_or(0) == 0 {
+                            break;
+                        }
+
+                        let answer = answer.trim().to_lowercase();
+                        if answer == "y" || answer == "yes" {
+                            screens::xtream::provider::run_scrape(portal, username);
+                        } else {
+                            screens::xtream::provider::skipped(scraped_at);
+                        }
+                    } else {
+                        screens::xtream::provider::run_scrape(portal, username);
+                    }
+                }
+                "2" | "3" | "4" => {
+                    let kind = match choice.as_str() {
+                        "2" => screens::xtream::media::MediaKind::Live,
+                        "3" => screens::xtream::media::MediaKind::Vod,
+                        _ => screens::xtream::media::MediaKind::Series,
+                    };
+
+                    next_screen = Some(Screen::XtreamMedia {
+                        portal: portal.clone(),
+                        username: username.clone(),
+                        kind,
+                    });
+                }
+                "5" | "6" => {
+                    screens::xtream::provider::render(portal, username);
+                    screens::xtream::provider::next_step();
+                }
+                "B" => next_screen = Some(Screen::Xtream),
+                "Q" => break,
+                _ => {}
+            },
+            Screen::XtreamMedia {
+                portal,
+                username,
+                kind,
+            } => match choice.as_str() {
+                "B" => {
+                    next_screen = Some(Screen::XtreamProvider {
+                        portal: portal.clone(),
+                        username: username.clone(),
+                    })
+                }
+                "Q" => break,
+                "1" | "2" | "3" => {
+                    screens::xtream::media::render(*kind, portal, username);
+                    screens::xtream::provider::next_step();
+                }
                 _ => {}
             },
         }
@@ -165,7 +257,7 @@ fn open_session(choice: &str, list_page: &mut usize) -> Option<Screen> {
         return None;
     }
 
-    let sessions = crate::core::session_store::list().ok()?;
+    let sessions = crate::core::session_store::list("mac").ok()?;
     let start = *list_page * screens::mac::PAGE_SIZE;
     if start >= sessions.len() {
         return None;
@@ -248,4 +340,96 @@ fn choice_screen(portal: String, mac: String, page: usize) -> Screen {
 
 fn provider_screen(portal: String, mac: String) -> Screen {
     Screen::MacProvider { portal, mac }
+}
+
+fn open_xtream_session(choice: &str, list_page: &mut usize) -> Option<Screen> {
+    let local = choice.parse::<usize>().ok()?;
+    if local == 0 {
+        return None;
+    }
+
+    let sessions = crate::core::session_store::list("xtream").ok()?;
+    let start = *list_page * screens::xtream::PAGE_SIZE;
+    if start >= sessions.len() {
+        return None;
+    }
+
+    let shown = (sessions.len() - start).min(screens::xtream::PAGE_SIZE);
+    if local > shown {
+        return None;
+    }
+
+    let record = sessions.get(start + local - 1)?;
+    let portal = record.session.portal.clone();
+    let username = record.session.mac.clone();
+
+    if record.status.scraped == "Yes" {
+        if record.status.error != "Yes" {
+            return Some(xtream_provider_screen(portal, username));
+        }
+        return Some(xtream_choice_screen(portal, username, *list_page));
+    }
+
+    run_xtream_scan(&portal, &username);
+    *list_page = 0;
+    Some(Screen::Xtream)
+}
+
+fn xtream_provider_screen(portal: String, username: String) -> Screen {
+    Screen::XtreamProvider { portal, username }
+}
+
+fn run_xtream_scan(portal: &str, username: &str) {
+    let outcome = screens::xtream::scan::run(portal, username);
+
+    match &outcome.error {
+        None => {
+            let _ = crate::core::session_store::save_status(
+                portal,
+                username,
+                "Yes",
+                "No",
+                "-",
+                &outcome.health,
+                &outcome.expiry,
+            );
+        }
+        Some(error_type) => {
+            let _ = crate::core::session_store::save_status(
+                portal,
+                username,
+                "Yes",
+                "Yes",
+                error_type,
+                &outcome.health,
+                &outcome.expiry,
+            );
+        }
+    }
+}
+
+fn xtream_choice_screen(portal: String, username: String, page: usize) -> Screen {
+    loop {
+        screens::xtream::draw(page);
+        screens::xtream::prompt_choice();
+
+        let mut input = String::new();
+        if std::io::stdin().read_line(&mut input).unwrap_or(0) == 0 {
+            break;
+        }
+
+        match input.trim().to_uppercase().as_str() {
+            "D" => {
+                let _ = crate::core::session_store::delete(&portal, &username);
+                break;
+            }
+            "R" => {
+                run_xtream_scan(&portal, &username);
+                break;
+            }
+            _ => break,
+        }
+    }
+
+    Screen::Xtream
 }
