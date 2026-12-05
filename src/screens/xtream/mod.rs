@@ -1,7 +1,13 @@
+pub mod episodes;
+pub mod export;
+pub mod fetch;
 pub mod media;
 pub mod new_session;
+pub mod picker;
 pub mod provider;
+pub mod resolve;
 pub mod scan;
+pub mod watch;
 
 use std::io::Write;
 

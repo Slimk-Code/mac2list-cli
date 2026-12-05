@@ -37,14 +37,6 @@ pub fn skipped(scraped_at: i64) {
     sleep(Duration::from_millis(1500));
 }
 
-pub fn next_step() {
-    println!();
-    println!();
-    println!("{MARGIN}[i] Coming in the next step.");
-    let _ = std::io::stdout().flush();
-    sleep(Duration::from_millis(1500));
-}
-
 pub fn run_scrape(portal: &str, username: &str) {
     let data = load_data(portal, username);
 

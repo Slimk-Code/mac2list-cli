@@ -217,9 +217,13 @@ fn main() {
                         kind,
                     });
                 }
-                "5" | "6" => {
+                "5" => {
                     screens::xtream::provider::render(portal, username);
-                    screens::xtream::provider::next_step();
+                    screens::xtream::watch::run(portal, username);
+                }
+                "6" => {
+                    screens::xtream::provider::render(portal, username);
+                    screens::xtream::export::run(portal, username);
                 }
                 "B" => next_screen = Some(Screen::Xtream),
                 "Q" => break,
@@ -237,9 +241,20 @@ fn main() {
                     })
                 }
                 "Q" => break,
-                "1" | "2" | "3" => {
-                    screens::xtream::media::render(*kind, portal, username);
-                    screens::xtream::provider::next_step();
+                "1" => screens::xtream::fetch::run(*kind, portal, username),
+                "2" => match *kind {
+                    screens::xtream::media::MediaKind::Live
+                    | screens::xtream::media::MediaKind::Vod => {
+                        screens::xtream::resolve::run(*kind, portal, username)
+                    }
+                    screens::xtream::media::MediaKind::Series => {
+                        screens::xtream::episodes::fetch(portal, username)
+                    }
+                },
+                "3" => {
+                    if matches!(*kind, screens::xtream::media::MediaKind::Series) {
+                        screens::xtream::episodes::resolve(portal, username);
+                    }
                 }
                 _ => {}
             },
