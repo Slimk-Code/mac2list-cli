@@ -27,6 +27,14 @@ pub fn prompt_rescrape() {
     let _ = std::io::stdout().flush();
 }
 
+pub fn coming_soon(feature: &str) {
+    println!();
+    println!();
+    println!("{MARGIN}[i] {feature} — will be coded next time.");
+    let _ = std::io::stdout().flush();
+    sleep(Duration::from_millis(1500));
+}
+
 pub fn skipped(scraped_at: i64) {
     println!();
     println!(

@@ -397,7 +397,7 @@ impl XtreamPortal {
 
     fn live_url(&self, id: &str) -> String {
         format!(
-            "{}/live/{}/{}/{id}.m3u8",
+            "{}/{}/{}/{id}",
             self.stream_base(),
             self.username,
             self.password

@@ -130,6 +130,14 @@ fn main() {
                     screens::mac::provider::render(portal, mac);
                     screens::mac::export::run(portal, mac);
                 }
+                "S" => {
+                    screens::mac::provider::render(portal, mac);
+                    screens::mac::provider::coming_soon("Setting");
+                }
+                "A" => {
+                    screens::mac::provider::render(portal, mac);
+                    screens::mac::provider::coming_soon("Auth");
+                }
                 "B" => next_screen = Some(Screen::Mac),
                 "Q" => break,
                 _ => {}
@@ -224,6 +232,14 @@ fn main() {
                 "6" => {
                     screens::xtream::provider::render(portal, username);
                     screens::xtream::export::run(portal, username);
+                }
+                "S" => {
+                    screens::xtream::provider::render(portal, username);
+                    screens::xtream::provider::coming_soon("Setting");
+                }
+                "A" => {
+                    screens::xtream::provider::render(portal, username);
+                    screens::xtream::provider::coming_soon("Auth");
                 }
                 "B" => next_screen = Some(Screen::Xtream),
                 "Q" => break,
