@@ -148,7 +148,8 @@ fn info_of(portal: &str, username: &str, data: &Data) -> sections::provider_menu
 
 fn title_of(portal: &str, username: &str) -> String {
     format!(
-        "Xtream2List Advanced v1.2 — {} — {}",
+        "{} — {} — {}",
+        ui::APP_NAME,
         domain_of(portal),
         username
     )

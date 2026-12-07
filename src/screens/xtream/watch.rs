@@ -32,7 +32,7 @@ pub fn run(portal: &str, username: &str) {
 
 fn show(data: &Data, vlc: &Option<String>) {
     ui::clear();
-    ui::header("Xtream2List Advanced v1.2 — Watch");
+    ui::header(&format!("{} — Watch", ui::APP_NAME));
     sections::watch_menu::render(&info(data));
 
     if vlc.is_none() {
@@ -218,10 +218,13 @@ fn play(vlc: &Option<String>, item: &Item) {
     println!("{MARGIN}Playing...");
 
     let launched = if item.urls.len() == 1 {
-        Command::new(vlc).arg(&item.urls[0].1).spawn()
+        Command::new(vlc)
+            .arg("--repeat")
+            .arg(&item.urls[0].1)
+            .spawn()
     } else {
         match temp_playlist(&item.urls) {
-            Ok(path) => Command::new(vlc).arg(path).spawn(),
+            Ok(path) => Command::new(vlc).arg("--loop").arg(path).spawn(),
             Err(_) => {
                 println!("{MARGIN}[!] Could not write temp playlist.");
                 return;
@@ -320,7 +323,7 @@ fn empty(kind: MediaKind) {
     };
 
     ui::clear();
-    ui::header(&format!("Xtream2List Advanced v1.2 — {title}"));
+    ui::header(&format!("{} — {title}", ui::APP_NAME));
     println!("{MARGIN}{message}");
     let _ = std::io::stdout().flush();
     sleep(Duration::from_millis(1500));

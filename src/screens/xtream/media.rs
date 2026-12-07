@@ -25,7 +25,7 @@ pub fn render(kind: MediaKind, portal: &str, username: &str) {
         .unwrap_or_default();
 
     let rows = rows(kind, &data);
-    let title = format!("Xtream2List Advanced v1.2 — {}", kind.title());
+    let title = format!("{} — {}", ui::APP_NAME, kind.title());
     let footer = format!("[1-{}] Pick step  |  [B] Back", rows.len());
 
     ui::clear();

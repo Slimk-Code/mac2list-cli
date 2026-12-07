@@ -147,5 +147,5 @@ fn info_of(portal: &str, mac: &str, data: &Data) -> sections::provider_menu::Inf
 }
 
 fn title_of(portal: &str, mac: &str) -> String {
-    format!("Mac2List Advanced v1.2 — {} — {}", domain_of(portal), mac)
+    format!("{} — {} — {}", ui::APP_NAME, domain_of(portal), mac)
 }

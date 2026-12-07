@@ -37,6 +37,7 @@ enum Screen {
 
 fn main() {
     use_utf8_console();
+    ui::set_window_title(ui::APP_NAME);
     let mut screen = Screen::Mac;
     let mut list_page = 0usize;
 

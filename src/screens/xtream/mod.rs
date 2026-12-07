@@ -32,19 +32,20 @@ pub fn draw(page: usize) -> usize {
     let shown = end - start;
 
     let title = format!(
-        "Xtream2List Advanced v1.2 — Page {}/{} — {} saved",
+        "{} — Page {}/{} — {} saved",
+        ui::APP_NAME,
         page + 1,
         pages,
         count
     );
     let menu = if count == 0 {
-        "[N] New session | [M] Mac2List | [Q] Quit".to_string()
+        "[N] New session | [M] MAC | [Q] Quit".to_string()
     } else if pages > 1 {
         format!(
-            "[Enter] Next page | [1-{shown}] Scan # | [N] New session | [M] Mac2List | [Q] Quit"
+            "[Enter] Next page | [1-{shown}] Scan # | [N] New session | [M] MAC | [Q] Quit"
         )
     } else {
-        format!("[1-{shown}] Scan # | [N] New session | [M] Mac2List | [Q] Quit")
+        format!("[1-{shown}] Scan # | [N] New session | [M] MAC | [Q] Quit")
     };
 
     ui::clear();
@@ -55,6 +56,7 @@ pub fn draw(page: usize) -> usize {
         let rows: Vec<sections::session_list::Row> = sessions[start..end]
             .iter()
             .map(|record| sections::session_list::Row {
+                kind: record.session.kind.clone(),
                 portal: record.session.portal.clone(),
                 mac: record.session.mac.clone(),
                 scraped: record.status.scraped.clone(),
