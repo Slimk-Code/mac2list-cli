@@ -5,7 +5,7 @@ use super::{
     StepError, MAX_CATEGORIES,
 };
 
-const MAX_CHANNELS: usize = 50;
+const MAX_CHANNELS: usize = 20;
 
 pub fn categories(scan: &mut Scan) -> Result<String, StepError> {
     let data = scan

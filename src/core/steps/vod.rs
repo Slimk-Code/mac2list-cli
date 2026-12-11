@@ -5,7 +5,7 @@ use super::{
     MAX_CATEGORIES,
 };
 
-const MAX_MOVIES: usize = 50;
+const MAX_MOVIES: usize = 20;
 
 pub fn categories(scan: &mut Scan) -> Result<String, StepError> {
     let data = scan

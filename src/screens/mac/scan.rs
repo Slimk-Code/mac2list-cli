@@ -1,6 +1,6 @@
 use std::io::Write;
 use std::thread::sleep;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use super::draw;
 use crate::core::steps::{self, Scan};
@@ -57,7 +57,7 @@ pub fn run(portal: &str, mac: &str) -> Outcome {
             Some(Err(err)) => {
                 println!("{MARGIN}-> [!] {name} failed — {}.", err.detail);
                 let _ = std::io::stdout().flush();
-                sleep(Duration::from_millis(3000));
+                sleep(Duration::from_millis(1500));
                 return Outcome {
                     error: Some(err.line()),
                     health,
@@ -68,7 +68,7 @@ pub fn run(portal: &str, mac: &str) -> Outcome {
         }
 
         let _ = std::io::stdout().flush();
-        sleep(Duration::from_millis(3000));
+        sleep(Duration::from_millis(1500));
     }
 
     println!("{MARGIN}-> [OK] quick scan complete.");
@@ -85,11 +85,18 @@ type ResolveStep =
     fn(&mut Scan, &mut dyn FnMut(usize, usize, usize)) -> Result<String, steps::StepError>;
 
 fn run_fetch(scan: &mut Scan, step: PagesStep) -> Result<String, steps::StepError> {
+    let mut last: Option<Instant> = None;
     let mut bar = |done: usize, total: usize| {
+        let now = Instant::now();
+        let due = last.is_none_or(|at| now.duration_since(at) >= Duration::from_millis(100));
+        if !due && done != total {
+            return;
+        }
+        last = Some(now);
+
         let line = format!("{MARGIN}-> Fetching: [{done}/{total}]");
         print!("\r{:<60}", line);
         let _ = std::io::stdout().flush();
-        sleep(Duration::from_millis(100));
     };
 
     let result = step(scan, &mut bar);
@@ -101,14 +108,21 @@ fn run_fetch(scan: &mut Scan, step: PagesStep) -> Result<String, steps::StepErro
 }
 
 fn run_resolve(scan: &mut Scan, step: ResolveStep) -> Result<String, steps::StepError> {
+    let mut last: Option<Instant> = None;
     let mut bar = |done: usize, total: usize, fails: usize| {
+        let now = Instant::now();
+        let due = last.is_none_or(|at| now.duration_since(at) >= Duration::from_millis(300));
+        if !due && done != total {
+            return;
+        }
+        last = Some(now);
+
         let mut line = format!("{MARGIN}-> Resolving: [{done}/{total}]");
         if fails > 0 {
             line.push_str(&format!("  |  {fails} failed"));
         }
         print!("\r{:<60}", line);
         let _ = std::io::stdout().flush();
-        sleep(Duration::from_millis(300));
     };
 
     let result = step(scan, &mut bar);
@@ -120,14 +134,21 @@ fn run_resolve(scan: &mut Scan, step: ResolveStep) -> Result<String, steps::Step
 }
 
 fn run_check(scan: &mut Scan, health: &mut String) -> Result<String, steps::StepError> {
+    let mut last: Option<Instant> = None;
     let mut bar = |side: &'static str, done: usize, total: usize, fails: usize| {
+        let now = Instant::now();
+        let due = last.is_none_or(|at| now.duration_since(at) >= Duration::from_millis(500));
+        if !due {
+            return;
+        }
+        last = Some(now);
+
         let mut line = format!("{MARGIN}-> Checking {side}: [{done}/{total}]");
         if fails > 0 {
             line.push_str(&format!("  |  {fails} failed"));
         }
         print!("\r{:<60}", line);
         let _ = std::io::stdout().flush();
-        sleep(Duration::from_millis(500));
     };
 
     let result = steps::health::run(&mut *scan, &mut bar);

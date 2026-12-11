@@ -3,8 +3,8 @@ use std::time::Duration;
 
 use super::{Scan, StepError};
 
-const TIMEOUT_SECS: u64 = 10;
-const ALIVE_TARGET: usize = 25;
+const TIMEOUT_SECS: u64 = 5;
+const ALIVE_TARGET: usize = 20;
 
 pub fn run(
     scan: &mut Scan,

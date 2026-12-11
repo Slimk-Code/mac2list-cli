@@ -97,7 +97,7 @@ impl StepError {
     }
 }
 
-pub(crate) const MAX_CATEGORIES: usize = 50;
+pub(crate) const MAX_CATEGORIES: usize = 10;
 
 pub(crate) fn categories_of(data: &Value) -> Vec<Category> {
     let list = match data.get("js") {
