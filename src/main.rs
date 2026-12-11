@@ -10,13 +10,14 @@ use axum::{
 use bytes::Bytes;
 use futures_util::StreamExt;
 use reqwest::Client;
+use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
     io::{self, Write},
     path::PathBuf,
     sync::{
         atomic::{AtomicU64, Ordering},
-        Arc,
+        Arc, Mutex,
     },
     time::{Duration, Instant},
 };
@@ -38,40 +39,145 @@ const FORWARDER_CHECK_INTERVAL: u64 = 1;
 const STABLE_TIME_LIMIT: u64 = 2;
 
 const PLAYLIST_NAME: &str = "playlist.m3u8";
-const RETRY_DELAY_SECS: u64 = 2;
-
-// After a connection ends, wait this long before the next one starts.
-const WAIT_AFTER_END_SECONDS: f64 = 3.0;
 
 // Re-stamping: each saved file continues the timeline of the previous one,
 // separated by this gap (27 MHz ticks, 40 ms).
 const RESTAMP_GAP_TICKS: u64 = 1_080_000;
 
-// Trim: a new file may repeat at most this many seconds of the previous one.
-// Anything above is dropped from its head, cutting at a video keyframe.
-const MAX_OVERLAP_SECONDS: f64 = 3.0;
-// If no keyframe marker shows up this long after the cut point, cut at the next packet.
-const KEYFRAME_FALLBACK_SECONDS: f64 = 5.0;
 const PCR_MODULUS: u64 = (1u64 << 33) * 300;
 const TS_MASK_33: u64 = (1u64 << 33) - 1;
 
+// ---------------------------------------------------------------------------
+// Settings (settings.json next to the exe, read once at startup)
+// ---------------------------------------------------------------------------
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(default)]
+struct Settings {
+    // Gap between connections: wait this long after a connection closes, then connect again.
+    wait_after_end_seconds: f64,
+    // Trim: a new file may repeat at most this many seconds of the previous one.
+    max_overlap_seconds: f64,
+    // live.ts starts sending this long after the first saved byte of file 1.
+    start_delay_seconds: u64,
+    // If no keyframe shows up this long after the cut point, cut at the next packet.
+    keyframe_fallback_seconds: f64,
+    // Pause before retrying after a connection that saved nothing.
+    retry_delay_seconds: u64,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            wait_after_end_seconds: 3.0,
+            max_overlap_seconds: 3.0,
+            start_delay_seconds: 5,
+            keyframe_fallback_seconds: 5.0,
+            retry_delay_seconds: 2,
+        }
+    }
+}
+
+fn exe_dir() -> PathBuf {
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|dir| dir.to_path_buf()))
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
+fn check_setting(name: &str, value: &mut f64, default: f64) {
+    if !(value.is_finite() && *value >= 0.0) {
+        println!("[WARN] settings: {name} is invalid -> using the default ({default})");
+        *value = default;
+    }
+}
+
+fn load_settings() -> Settings {
+    let path = exe_dir().join("settings.json");
+    let defaults = Settings::default();
+
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(_) => {
+            // First run: write the defaults so they can be edited.
+            if let Ok(json) = serde_json::to_string_pretty(&defaults) {
+                match std::fs::write(&path, json) {
+                    Ok(()) => println!("[INFO] Created {} with the default settings", path.display()),
+                    Err(error) => println!("[WARN] Cannot create {}: {error}", path.display()),
+                }
+            }
+
+            return defaults;
+        }
+    };
+
+    let mut settings: Settings = match serde_json::from_str(&text) {
+        Ok(settings) => settings,
+        Err(error) => {
+            println!(
+                "[WARN] {} is not valid ({error}) -> using the default settings",
+                path.display()
+            );
+            return defaults;
+        }
+    };
+
+    check_setting("wait_after_end_seconds", &mut settings.wait_after_end_seconds, defaults.wait_after_end_seconds);
+    check_setting("max_overlap_seconds", &mut settings.max_overlap_seconds, defaults.max_overlap_seconds);
+    check_setting("keyframe_fallback_seconds", &mut settings.keyframe_fallback_seconds, defaults.keyframe_fallback_seconds);
+
+    settings
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum FileStatus {
+    Writing,
+    Done,
+    Abandoned,
+}
+
+struct FileEntry {
+    name: String,
+    status: FileStatus,
+}
+
 struct Shared {
     dir: PathBuf,
+    settings: Settings,
     request_count: AtomicU64,
-    // Bumped whenever a file becomes ready or live.ts is opened again,
+    // Bumped whenever data is written, a file changes status or live.ts is opened again,
     // so waiting live.ts streams wake up.
     signal_tx: watch::Sender<u64>,
+    // Files in download order; live.ts follows them while they are still growing.
+    files: Mutex<Vec<FileEntry>>,
+    // When the very first byte was saved (used for the start delay).
+    first_byte_at: Mutex<Option<Instant>>,
 }
 
 type AppState = Arc<Shared>;
 
 impl Shared {
-    fn new(dir: PathBuf) -> Self {
+    fn new(dir: PathBuf, settings: Settings) -> Self {
         let (signal_tx, _) = watch::channel(0u64);
         Self {
             dir,
+            settings,
             request_count: AtomicU64::new(0),
             signal_tx,
+            files: Mutex::new(Vec::new()),
+            first_byte_at: Mutex::new(None),
+        }
+    }
+
+    fn notify(&self) {
+        self.signal_tx.send_modify(|v| *v = v.wrapping_add(1));
+    }
+
+    fn mark_first_byte(&self) {
+        let mut at = self.first_byte_at.lock().unwrap();
+
+        if at.is_none() {
+            *at = Some(Instant::now());
         }
     }
 }
@@ -120,58 +226,119 @@ async fn stream_handler(State(state): State<AppState>) -> Response {
         println!();
         println!("[INFO] live.ts opened again -> playing from the first file...");
         // Wake the previous live.ts stream so it can see it was replaced.
-        state.signal_tx.send_modify(|v| *v = v.wrapping_add(1));
+        state.notify();
     }
 
     let mut signal_rx = state.signal_tx.subscribe();
 
     let stream = async_stream::stream! {
-        let mut next_index = 0usize;
         let mut buffer = vec![0u8; 64 * 1024];
+        let mut next_index = 0usize;
+        let mut open_file: Option<File> = None;
 
-        'outer: loop {
+        // Head start: send nothing until start_delay_seconds after the first saved byte of file 1
+        // (no wait at all when that moment is already long past).
+        let mut head_start_done = false;
+
+        loop {
             if state.request_count.load(Ordering::SeqCst) != my_id {
                 break;
             }
 
-            let files = read_playlist(&state.dir).await;
+            if !head_start_done {
+                let ready = match *state.first_byte_at.lock().unwrap() {
+                    Some(at) => at.elapsed() >= Duration::from_secs(state.settings.start_delay_seconds),
+                    None => false,
+                };
 
-            if let Some(name) = files.get(next_index) {
-                let path = state.dir.join(name);
+                if ready {
+                    head_start_done = true;
+                } else {
+                    tokio::select! {
+                        _ = signal_rx.changed() => {}
+                        _ = sleep(Duration::from_millis(100)) => {}
+                    }
+                }
 
-                let mut file = match File::open(&path).await {
-                    Ok(file) => file,
+                continue;
+            }
+
+            // The file to play now (it may still be downloading).
+            let entry = {
+                let files = state.files.lock().unwrap();
+                files.get(next_index).map(|f| (f.name.clone(), f.status))
+            };
+
+            let (name, status) = match entry {
+                Some(entry) => entry,
+                None => {
+                    tokio::select! {
+                        _ = signal_rx.changed() => {}
+                        _ = sleep(Duration::from_millis(100)) => {}
+                    }
+                    continue;
+                }
+            };
+
+            if status == FileStatus::Abandoned {
+                open_file = None;
+                next_index += 1;
+                continue;
+            }
+
+            if open_file.is_none() {
+                let path = state.dir.join(&name);
+
+                let has_data = tokio::fs::metadata(&path)
+                    .await
+                    .map(|m| m.len() > 0)
+                    .unwrap_or(false);
+
+                if !has_data {
+                    if status == FileStatus::Done {
+                        next_index += 1;
+                    } else {
+                        tokio::select! {
+                            _ = signal_rx.changed() => {}
+                            _ = sleep(Duration::from_millis(100)) => {}
+                        }
+                    }
+                    continue;
+                }
+
+                match File::open(&path).await {
+                    Ok(file) => {
+                        println!("[PLAY] Sending {name} to VLC");
+                        open_file = Some(file);
+                    }
                     Err(error) => {
                         println!("[ERROR] Cannot open {}: {error}", path.display());
                         break;
                     }
-                };
-
-                println!("[PLAY] Sending {name} to VLC");
-
-                loop {
-                    if state.request_count.load(Ordering::SeqCst) != my_id {
-                        break 'outer;
-                    }
-
-                    match file.read(&mut buffer).await {
-                        Ok(0) => break,
-                        Ok(n) => {
-                            yield Ok::<Bytes, io::Error>(Bytes::copy_from_slice(&buffer[..n]));
-                        }
-                        Err(error) => {
-                            yield Err(error);
-                            break 'outer;
-                        }
-                    }
                 }
+            }
 
-                next_index += 1;
-            } else {
-                // Next file is not ready yet: wait for it (re-check every second as a safety net).
-                tokio::select! {
-                    _ = signal_rx.changed() => {}
-                    _ = sleep(Duration::from_secs(1)) => {}
+            // `status` was read before this read: if it was Done and nothing is left, the file is finished.
+            if let Some(file) = open_file.as_mut() {
+                match file.read(&mut buffer).await {
+                    Ok(0) => {
+                        if status == FileStatus::Done {
+                            open_file = None;
+                            next_index += 1;
+                        } else {
+                            tokio::select! {
+                                _ = signal_rx.changed() => {}
+                                _ = sleep(Duration::from_millis(100)) => {}
+                            }
+                        }
+                    }
+                    Ok(n) => {
+                        yield Ok::<Bytes, io::Error>(Bytes::copy_from_slice(&buffer[..n]));
+                    }
+                    Err(error) => {
+                        yield Err(error);
+                        break;
+                    }
                 }
             }
         }
@@ -343,10 +510,12 @@ struct Restamper {
     cur_pcr: Option<u64>,
     first_seen_pcr: Option<u64>,
     trimmed_ticks: u64,
+    max_overlap_ticks: u64,
+    fallback_ticks: i64,
 }
 
 impl Restamper {
-    fn new() -> Self {
+    fn new(max_overlap_seconds: f64, keyframe_fallback_seconds: f64) -> Self {
         Self {
             pending: Vec::new(),
             held: Vec::new(),
@@ -364,6 +533,8 @@ impl Restamper {
             cur_pcr: None,
             first_seen_pcr: None,
             trimmed_ticks: 0,
+            max_overlap_ticks: (max_overlap_seconds * 27_000_000.0) as u64,
+            fallback_ticks: (keyframe_fallback_seconds * 27_000_000.0) as i64,
         }
     }
 
@@ -384,7 +555,7 @@ impl Restamper {
 
     // Original first PCR minus original last PCR of the previous file:
     // positive = gap (content skipped), negative = overlap (content repeated).
-    // After the trim, so it is never below -MAX_OVERLAP_SECONDS (unless no keyframe was found in time).
+    // After the trim, so it is never below -max_overlap_seconds (unless no keyframe was found in time).
     fn join_seconds(&self) -> Option<f64> {
         self.join_seconds
     }
@@ -471,7 +642,7 @@ impl Restamper {
                 self.first_seen_pcr = Some(first_pcr);
                 self.cur_pcr = Some(first_pcr);
 
-                let max_overlap = (MAX_OVERLAP_SECONDS * 27_000_000.0) as u64;
+                let max_overlap = self.max_overlap_ticks;
 
                 let too_much_overlap = match self.prev_last_in_pcr {
                     Some(previous) => signed_ticks(first_pcr, previous) < -(max_overlap as i64),
@@ -479,7 +650,7 @@ impl Restamper {
                 };
 
                 if too_much_overlap {
-                    // Drop the head until the overlap is down to MAX_OVERLAP_SECONDS.
+                    // Drop the head until the overlap is down to max_overlap_seconds.
                     let previous = self.prev_last_in_pcr.unwrap_or(0);
                     self.skip_threshold = (previous + PCR_MODULUS - max_overlap) % PCR_MODULUS;
                     self.skipping = true;
@@ -522,7 +693,7 @@ impl Restamper {
             return;
         }
 
-        let fallback = (KEYFRAME_FALLBACK_SECONDS * 27_000_000.0) as i64;
+        let fallback = self.fallback_ticks;
 
         if is_keyframe_start(packet) || past > fallback {
             let first = self.first_seen_pcr.unwrap_or(current);
@@ -911,7 +1082,10 @@ async fn upstream_loop(url: String, state: AppState, client: Client) {
     let mut pcr_count = 0u64;
     let mut ready_files: Vec<(String, f64)> = Vec::new();
     let mut total_saved_bytes = 0u64;
-    let mut restamper = Restamper::new();
+    let mut restamper = Restamper::new(
+        state.settings.max_overlap_seconds,
+        state.settings.keyframe_fallback_seconds,
+    );
 
     loop {
         connection_number += 1;
@@ -927,6 +1101,7 @@ async fn upstream_loop(url: String, state: AppState, client: Client) {
         let mut last_chunk_at: Option<Instant> = None;
         let mut connection_received = 0u64;
         let mut saved_bytes = 0u64;
+        let mut entry_index: Option<usize> = None;
 
         restamper.start_file();
         let mut pcr_tracker = PcrTracker::new();
@@ -935,6 +1110,15 @@ async fn upstream_loop(url: String, state: AppState, client: Client) {
             Ok(response) if response.status().is_success() => {
                 match File::create(&file_path).await {
                     Ok(mut out) => {
+                        {
+                            let mut files = state.files.lock().unwrap();
+                            files.push(FileEntry {
+                                name: file_name.clone(),
+                                status: FileStatus::Writing,
+                            });
+                            entry_index = Some(files.len() - 1);
+                        }
+
                         let mut source = response.bytes_stream();
 
                         while let Some(item) = source.next().await {
@@ -966,7 +1150,12 @@ async fn upstream_loop(url: String, state: AppState, client: Client) {
                                             break;
                                         }
 
+                                        if saved_bytes == 0 {
+                                            state.mark_first_byte();
+                                        }
+
                                         saved_bytes += data.len() as u64;
+                                        state.notify();
                                     }
                                 }
 
@@ -980,6 +1169,7 @@ async fn upstream_loop(url: String, state: AppState, client: Client) {
                         if !tail.is_empty() {
                             if out.write_all(&tail).await.is_ok() && out.flush().await.is_ok() {
                                 saved_bytes += tail.len() as u64;
+                                state.notify();
                             }
                         }
                     }
@@ -1000,6 +1190,18 @@ async fn upstream_loop(url: String, state: AppState, client: Client) {
         }
 
         let end = Instant::now();
+
+        // The file is complete (or empty): let live.ts know.
+        if let Some(index) = entry_index {
+            let status = if saved_bytes > 0 {
+                FileStatus::Done
+            } else {
+                FileStatus::Abandoned
+            };
+
+            state.files.lock().unwrap()[index].status = status;
+            state.notify();
+        }
 
         let (connection_time, data_time, _closing_time) =
             match (first_chunk_at, last_chunk_at) {
@@ -1073,7 +1275,7 @@ async fn upstream_loop(url: String, state: AppState, client: Client) {
             }
 
             // Wait counted from the end of the connection (not from the PCR).
-            let wait = Duration::from_secs_f64(WAIT_AFTER_END_SECONDS).saturating_sub(end.elapsed());
+            let wait = Duration::from_secs_f64(state.settings.wait_after_end_seconds).saturating_sub(end.elapsed());
 
             let saved_files = ready_files.len();
             let playlist_total: f64 = ready_files.iter().map(|(_, d)| *d).sum();
@@ -1119,7 +1321,7 @@ async fn upstream_loop(url: String, state: AppState, client: Client) {
         } else {
             // Nothing was received: drop the empty file and retry shortly.
             let _ = tokio::fs::remove_file(&file_path).await;
-            sleep(Duration::from_secs(RETRY_DELAY_SECS)).await;
+            sleep(Duration::from_secs(state.settings.retry_delay_seconds)).await;
         }
     }
 }
@@ -1178,6 +1380,18 @@ async fn main() {
     println!("     STREAM RECONNECTOR v1.0");
     println!("================================");
 
+    let settings = load_settings();
+
+    println!(
+        "[INFO] Settings: wait after end {} s | max overlap {} s | start delay {} s | keyframe fallback {} s | retry delay {} s",
+        settings.wait_after_end_seconds,
+        settings.max_overlap_seconds,
+        settings.start_delay_seconds,
+        settings.keyframe_fallback_seconds,
+        settings.retry_delay_seconds
+    );
+    println!();
+
     print!("Enter IPTV stream URL: ");
     io::stdout().flush().unwrap();
 
@@ -1206,7 +1420,7 @@ async fn main() {
         return;
     }
 
-    let state = Arc::new(Shared::new(recordings_dir.clone()));
+    let state = Arc::new(Shared::new(recordings_dir.clone(), settings));
 
     let client = Client::builder()
         .connect_timeout(Duration::from_secs(15))
