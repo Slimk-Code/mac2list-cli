@@ -4,8 +4,9 @@ use std::time::Duration;
 use super::{Scan, StepError};
 
 const TIMEOUT_SECS: u64 = 5;
-const ALIVE_TARGET: usize = 20;
+pub(crate) const ALIVE_TARGET: usize = 10;
 
+#[allow(dead_code)]
 pub fn run(
     scan: &mut Scan,
     progress: &mut dyn FnMut(&'static str, usize, usize, usize),
@@ -54,7 +55,7 @@ pub fn run(
     let alive = live_alive + vod_alive;
     let first_error = live_error.or(vod_error);
 
-    // Each side stops at 25 alive; both sides at 25 means 100%.
+    // Each side stops at ALIVE_TARGET alive; both sides at the target means 100%.
     // Otherwise health is alive / checked links, not total links.
     let percent = if live_alive >= ALIVE_TARGET && vod_alive >= ALIVE_TARGET {
         100
@@ -78,6 +79,27 @@ pub fn run(
     }
 
     Ok(format!("[OK] health {percent}%."))
+}
+
+pub(crate) fn agent() -> ureq::Agent {
+    ureq::AgentBuilder::new()
+        .timeout(Duration::from_secs(TIMEOUT_SECS))
+        .build()
+}
+
+pub(crate) fn percent(scan: &Scan) -> usize {
+    if scan.live_alive >= ALIVE_TARGET && scan.vod_alive >= ALIVE_TARGET {
+        100
+    } else {
+        let checked = scan.live_checked + scan.vod_checked;
+        let alive = scan.live_alive + scan.vod_alive;
+
+        if checked > 0 {
+            alive * 100 / checked
+        } else {
+            0
+        }
+    }
 }
 
 fn check_side(
@@ -115,7 +137,7 @@ fn check_side(
     (alive, checked, first_error)
 }
 
-fn check_link(agent: &ureq::Agent, url: &str) -> Result<(), String> {
+pub(crate) fn check_link(agent: &ureq::Agent, url: &str) -> Result<(), String> {
     let response = match agent.get(url).call() {
         Ok(response) => response,
         Err(ureq::Error::Status(code, _)) => return Err(format!("HTTP {code}")),

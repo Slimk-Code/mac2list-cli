@@ -1,8 +1,8 @@
 use crate::core::filters;
 
 use super::{
-    categories_of, extract_cmd, page_items, strip_ffmpeg, Movie, Scan, StepError, VodMovie, VodPage,
-    MAX_CATEGORIES,
+    categories_of, extract_cmd, health, page_items, strip_ffmpeg, Movie, Scan, StepError, VodMovie,
+    VodPage, MAX_CATEGORIES,
 };
 
 const MAX_MOVIES: usize = 20;
@@ -122,50 +122,67 @@ pub fn filter(scan: &mut Scan) -> Result<String, StepError> {
 
 pub fn resolve(
     scan: &mut Scan,
-    progress: &mut dyn FnMut(usize, usize, usize),
+    progress: &mut dyn FnMut(usize, usize, usize, usize),
 ) -> Result<String, StepError> {
     let total = scan.vod_movies.len();
     if total == 0 {
         return Err(StepError::new("vod", "no channel"));
     }
 
-    let mut failed = 0usize;
+    let agent = health::agent();
+    let mut alive = 0usize;
+    let mut dead = 0usize;
+    let mut unresolved = 0usize;
+    let mut checked = 0usize;
 
     for (index, vod) in scan.vod_movies.iter_mut().enumerate() {
         let cmd = vod.movie.cmd.clone();
 
         if cmd.is_empty() {
-            failed += 1;
-            progress(index + 1, total, failed);
-            continue;
+            unresolved += 1;
+        } else {
+            let params = [
+                ("type", "vod"),
+                ("action", "create_link"),
+                ("cmd", cmd.as_str()),
+                ("series", ""),
+                ("forced_storage", "undefined"),
+                ("disable_ad", "0"),
+                ("download", "0"),
+                ("JsHttpRequest", "1-xml"),
+            ];
+
+            match scan.portal.fetch_json_pairs(&params) {
+                Ok(data) => match extract_cmd(&data) {
+                    Some(server_cmd) => {
+                        let url = strip_ffmpeg(&server_cmd);
+                        vod.movie.resolved_url = url.clone();
+
+                        checked += 1;
+
+                        if health::check_link(&agent, &url).is_ok() {
+                            alive += 1;
+                        } else {
+                            dead += 1;
+                        }
+                    }
+                    None => unresolved += 1,
+                },
+                Err(_) => unresolved += 1,
+            }
         }
 
-        let params = [
-            ("type", "vod"),
-            ("action", "create_link"),
-            ("cmd", cmd.as_str()),
-            ("series", ""),
-            ("forced_storage", "undefined"),
-            ("disable_ad", "0"),
-            ("download", "0"),
-            ("JsHttpRequest", "1-xml"),
-        ];
+        progress(index + 1, total, dead + unresolved, alive);
 
-        match scan.portal.fetch_json_pairs(&params) {
-            Ok(data) => match extract_cmd(&data) {
-                Some(server_cmd) => {
-                    vod.movie.resolved_url = strip_ffmpeg(&server_cmd);
-                }
-                None => failed += 1,
-            },
-            Err(_) => failed += 1,
+        if alive >= health::ALIVE_TARGET {
+            break;
         }
-
-        progress(index + 1, total, failed);
     }
 
-    let resolved = total - failed;
+    scan.vod_checked = checked;
+    scan.vod_alive = alive;
+
     Ok(format!(
-        "[OK] {resolved}/{total} VOD movies resolved."
+        "[OK] {alive}/{checked} VOD healthy ({unresolved} unresolved)."
     ))
 }

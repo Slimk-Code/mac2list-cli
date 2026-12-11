@@ -17,6 +17,10 @@ pub struct Scan {
     pub vod_categories: Vec<Category>,
     pub vod_pages: Vec<VodPage>,
     pub vod_movies: Vec<VodMovie>,
+    pub live_checked: usize,
+    pub live_alive: usize,
+    pub vod_checked: usize,
+    pub vod_alive: usize,
     pub health: Option<usize>,
     pub expiry: String,
 }
@@ -73,6 +77,10 @@ impl Scan {
             vod_categories: Vec::new(),
             vod_pages: Vec::new(),
             vod_movies: Vec::new(),
+            live_checked: 0,
+            live_alive: 0,
+            vod_checked: 0,
+            vod_alive: 0,
             health: None,
             expiry: "-".to_string(),
         }

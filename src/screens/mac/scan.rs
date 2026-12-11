@@ -82,7 +82,7 @@ pub fn run(portal: &str, mac: &str) -> Outcome {
 
 type PagesStep = fn(&mut Scan, &mut dyn FnMut(usize, usize)) -> Result<String, steps::StepError>;
 type ResolveStep =
-    fn(&mut Scan, &mut dyn FnMut(usize, usize, usize)) -> Result<String, steps::StepError>;
+    fn(&mut Scan, &mut dyn FnMut(usize, usize, usize, usize)) -> Result<String, steps::StepError>;
 
 fn run_fetch(scan: &mut Scan, step: PagesStep) -> Result<String, steps::StepError> {
     let mut last: Option<Instant> = None;
@@ -109,7 +109,7 @@ fn run_fetch(scan: &mut Scan, step: PagesStep) -> Result<String, steps::StepErro
 
 fn run_resolve(scan: &mut Scan, step: ResolveStep) -> Result<String, steps::StepError> {
     let mut last: Option<Instant> = None;
-    let mut bar = |done: usize, total: usize, fails: usize| {
+    let mut bar = |done: usize, total: usize, fails: usize, alive: usize| {
         let now = Instant::now();
         let due = last.is_none_or(|at| now.duration_since(at) >= Duration::from_millis(300));
         if !due && done != total {
@@ -117,7 +117,7 @@ fn run_resolve(scan: &mut Scan, step: ResolveStep) -> Result<String, steps::Step
         }
         last = Some(now);
 
-        let mut line = format!("{MARGIN}-> Resolving: [{done}/{total}]");
+        let mut line = format!("{MARGIN}-> Resolving: [{done}/{total}]  alive: {alive}");
         if fails > 0 {
             line.push_str(&format!("  |  {fails} failed"));
         }
@@ -134,31 +134,9 @@ fn run_resolve(scan: &mut Scan, step: ResolveStep) -> Result<String, steps::Step
 }
 
 fn run_check(scan: &mut Scan, health: &mut String) -> Result<String, steps::StepError> {
-    let mut last: Option<Instant> = None;
-    let mut bar = |side: &'static str, done: usize, total: usize, fails: usize| {
-        let now = Instant::now();
-        let due = last.is_none_or(|at| now.duration_since(at) >= Duration::from_millis(500));
-        if !due {
-            return;
-        }
-        last = Some(now);
+    let percent = steps::health::percent(scan);
+    scan.health = Some(percent);
+    *health = format!("{percent}%");
 
-        let mut line = format!("{MARGIN}-> Checking {side}: [{done}/{total}]");
-        if fails > 0 {
-            line.push_str(&format!("  |  {fails} failed"));
-        }
-        print!("\r{:<60}", line);
-        let _ = std::io::stdout().flush();
-    };
-
-    let result = steps::health::run(&mut *scan, &mut bar);
-
-    print!("\r{}\r", " ".repeat(80));
-    let _ = std::io::stdout().flush();
-
-    if let Some(percent) = scan.health {
-        *health = format!("{percent}%");
-    }
-
-    result
+    Ok(format!("[OK] health {percent}%."))
 }
