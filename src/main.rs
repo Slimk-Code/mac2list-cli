@@ -40,10 +40,8 @@ const STABLE_TIME_LIMIT: u64 = 2;
 const PLAYLIST_NAME: &str = "playlist.m3u8";
 const RETRY_DELAY_SECS: u64 = 2;
 
-// The portal sends the past D seconds of the channel, so reconnecting at
-// (connection start + D + JUMP_SECONDS) lands JUMP_SECONDS ahead of where the last file ended.
-// Negative = reconnect earlier (small overlap, next file ready before VLC needs it).
-const JUMP_SECONDS: f64 = -3.0;
+// After a connection ends, wait this long before the next one starts.
+const WAIT_AFTER_END_SECONDS: f64 = 3.0;
 
 // Re-stamping: each saved file continues the timeline of the previous one,
 // separated by this gap (27 MHz ticks, 40 ms).
@@ -1074,12 +1072,8 @@ async fn upstream_loop(url: String, state: AppState, client: Client) {
                 }
             }
 
-            // Jump: wait until (connection start + content seconds + JUMP_SECONDS) before reconnecting.
-            let wait = match content_duration {
-                Some(seconds) => (start + Duration::from_secs_f64((seconds + JUMP_SECONDS).max(0.0)))
-                    .saturating_duration_since(Instant::now()),
-                None => Duration::ZERO,
-            };
+            // Wait counted from the end of the connection (not from the PCR).
+            let wait = Duration::from_secs_f64(WAIT_AFTER_END_SECONDS).saturating_sub(end.elapsed());
 
             let saved_files = ready_files.len();
             let playlist_total: f64 = ready_files.iter().map(|(_, d)| *d).sum();
