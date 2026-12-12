@@ -51,6 +51,10 @@ pub fn render(info: &Info) {
     );
     println!(
         "{MARGIN}[6] {:<35}   {}",
+        "Download", "Coming soon"
+    );
+    println!(
+        "{MARGIN}[7] {:<35}   {}",
         "Export to m3u",
         if info.exported { "Exported" } else { "Ready" }
     );

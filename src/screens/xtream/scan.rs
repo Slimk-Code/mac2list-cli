@@ -16,8 +16,20 @@ const STEPS: &[(&str, &str)] = &[
     ("D4", "VOD pages"),
     ("D4", "VOD filter"),
     ("D3", "Resolve VOD"),
-    ("CHK", "Health check"),
+    ("CHK", "Lifetime"),
     ("B1", "Expiry"),
+];
+
+const HEALTH_STEPS: &[(&str, &str)] = &[
+    ("A1", "Handshake"),
+    ("C2", "Live categories"),
+    ("C5", "Live pages"),
+    ("C5", "Live filter"),
+    ("C4", "Resolve live"),
+    ("D1", "VOD categories"),
+    ("D4", "VOD pages"),
+    ("D4", "VOD filter"),
+    ("D3", "Resolve VOD"),
 ];
 
 pub struct Outcome {
@@ -28,12 +40,29 @@ pub struct Outcome {
 }
 
 pub fn run(portal: &str, username: &str) -> Outcome {
+    run_steps(portal, username, STEPS, true)
+}
+
+pub fn run_health(portal: &str, username: &str) -> Outcome {
+    run_steps(portal, username, HEALTH_STEPS, false)
+}
+
+fn run_steps(
+    portal: &str,
+    username: &str,
+    plan: &[(&str, &str)],
+    with_lifetime: bool,
+) -> Outcome {
     let mut scan = Scan::new(portal, username);
     let mut health = "-".to_string();
     let mut lifetime = "-".to_string();
 
-    for (code, name) in STEPS.iter().copied() {
-        draw(0);
+    for (code, name) in plan.iter().copied() {
+        if with_lifetime {
+            draw(0);
+        } else {
+            super::provider::draw(portal, username);
+        }
         println!();
         println!();
         println!("{MARGIN}Executing: {code} — {name}");
@@ -49,7 +78,7 @@ pub fn run(portal: &str, username: &str) -> Outcome {
             ("D4", "VOD pages") => Some(run_fetch(&mut scan, steps::vod::pages)),
             ("D4", "VOD filter") => Some(steps::vod::filter(&mut scan)),
             ("D3", _) => Some(run_resolve(&mut scan, steps::vod::resolve)),
-            ("CHK", _) => Some(run_check(&mut scan, &mut health, &mut lifetime)),
+            ("CHK", _) => Some(run_lifetime(&mut scan, &mut health, &mut lifetime)),
             ("B1", _) => Some(Ok(steps::expiry::run(&mut scan))),
             _ => None,
         };
@@ -74,7 +103,21 @@ pub fn run(portal: &str, username: &str) -> Outcome {
         sleep(Duration::from_millis(1500));
     }
 
-    println!("{MARGIN}-> [OK] quick scan complete.");
+    if !with_lifetime {
+        let percent = steps::health::percent(&scan);
+        scan.health = Some(percent);
+        health = format!("{percent}%");
+        println!("{MARGIN}-> [OK] health {percent}%.");
+    }
+
+    println!(
+        "{MARGIN}-> [OK] {} complete.",
+        if with_lifetime {
+            "quick scan"
+        } else {
+            "health scan"
+        }
+    );
 
     Outcome {
         error: None,
@@ -137,7 +180,7 @@ fn run_resolve(scan: &mut Scan, step: ResolveStep) -> Result<String, steps::Step
     result
 }
 
-fn run_check(
+fn run_lifetime(
     scan: &mut Scan,
     health: &mut String,
     lifetime: &mut String,
@@ -156,7 +199,7 @@ fn run_check(
         let _ = std::io::stdout().flush();
     };
 
-    let value = steps::ping::run(scan, &mut bar);
+    let value = steps::lifetime::run(scan, &mut bar);
 
     print!("\r{}\r", " ".repeat(80));
     let _ = std::io::stdout().flush();

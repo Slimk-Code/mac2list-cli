@@ -15,7 +15,7 @@ enum Sample {
 /// Measures the live-stream lifetime (first body chunk -> last body chunk) across the
 /// alive links and returns the display value ("-", "12.3s" or "30+").
 pub fn run(scan: &Scan, progress: &mut dyn FnMut(usize, usize, Option<f64>)) -> String {
-    let links = &scan.ping_links;
+    let links = &scan.lifetime_links;
     if links.is_empty() {
         return "-".to_string();
     }

@@ -184,7 +184,7 @@ pub fn resolve(
 
     scan.live_checked = checked;
     scan.live_alive = alive;
-    scan.ping_links = links;
+    scan.lifetime_links = links;
 
     Ok(format!(
         "[OK] {alive}/{checked} live healthy ({unresolved} unresolved)."

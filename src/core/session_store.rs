@@ -279,6 +279,14 @@ pub fn save_status(
     save(&record)
 }
 
+/// Updates only the health percentage, leaving lifetime/expiry/scrape state untouched.
+pub fn save_health(portal: &str, mac: &str, health: &str) -> io::Result<PathBuf> {
+    let mut record = load(portal, mac).unwrap_or_else(|| SessionRecord::new(portal, mac));
+    record.status.health = health.to_string();
+
+    save(&record)
+}
+
 pub fn save_data(portal: &str, mac: &str, data: &Data) -> io::Result<PathBuf> {
     let mut record = load(portal, mac).unwrap_or_else(|| SessionRecord::new(portal, mac));
     record.data = data.clone();

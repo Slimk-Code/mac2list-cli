@@ -4,11 +4,10 @@ use std::time::Duration;
 
 use crate::core::scrape;
 use crate::core::session_store::{self, Data};
-use crate::core::utils::domain_of;
 use crate::sections;
 use crate::ui::{self, MARGIN};
 
-const MENU: &str = "[S] Setting  |  [A] Auth  |  [B] Back";
+const MENU: &str = "[H] Health scan  |  [S] Setting  |  [B] Back";
 
 pub fn render(portal: &str, mac: &str) {
     let data = load_data(portal, mac);
@@ -115,6 +114,10 @@ fn show(portal: &str, mac: &str, data: &Data) {
     ui::footer(MENU);
 }
 
+pub(crate) fn draw(portal: &str, mac: &str) {
+    show(portal, mac, &load_data(portal, mac));
+}
+
 fn info_of(portal: &str, mac: &str, data: &Data) -> sections::provider_menu::Info {
     let scraped_sections = data.scraped_sections();
     let updated = if data.scraped_at > 0 {
@@ -147,5 +150,10 @@ fn info_of(portal: &str, mac: &str, data: &Data) -> sections::provider_menu::Inf
 }
 
 fn title_of(portal: &str, mac: &str) -> String {
-    format!("{} — {} — {}", ui::APP_NAME, domain_of(portal), mac)
+    let provider = sections::session_list::provider_label(portal, "mac", mac);
+    let health = session_store::load(portal, mac)
+        .map(|record| record.status.health)
+        .unwrap_or_else(|| "-".to_string());
+
+    format!("{} — {} — Health: {}", ui::APP_NAME, provider, health)
 }

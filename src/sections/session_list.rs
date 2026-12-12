@@ -2,8 +2,8 @@ use crate::core::utils::domain_of;
 use crate::ui::{FRAME_WIDTH, MARGIN};
 
 const COL_NUMBER: usize = 4;
-const COL_PROVIDER: usize = 35;
-const COL_LIFETIME: usize = 8;
+const COL_PROVIDER: usize = 33;
+const COL_LIFETIME: usize = 10;
 const COL_HEALTH: usize = 8;
 
 pub struct Row {
@@ -62,7 +62,7 @@ pub fn render(rows: &[Row]) {
 }
 
 /// `domain_account`, trimmed so the account suffix stays visible inside the column.
-fn provider_label(portal: &str, kind: &str, account: &str) -> String {
+pub(crate) fn provider_label(portal: &str, kind: &str, account: &str) -> String {
     let suffix = account_suffix(kind, account);
     let suffix_len = suffix.chars().count();
 
