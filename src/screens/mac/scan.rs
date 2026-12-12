@@ -23,12 +23,14 @@ const STEPS: &[(&str, &str)] = &[
 pub struct Outcome {
     pub error: Option<String>,
     pub health: String,
+    pub lifetime: String,
     pub expiry: String,
 }
 
 pub fn run(portal: &str, mac: &str) -> Outcome {
     let mut scan = Scan::new(portal, mac);
     let mut health = "-".to_string();
+    let mut lifetime = "-".to_string();
 
     for (code, name) in STEPS.iter().copied() {
         draw(0);
@@ -47,7 +49,7 @@ pub fn run(portal: &str, mac: &str) -> Outcome {
             ("D4", "VOD pages") => Some(run_fetch(&mut scan, steps::vod::pages)),
             ("D4", "VOD filter") => Some(steps::vod::filter(&mut scan)),
             ("D3", _) => Some(run_resolve(&mut scan, steps::vod::resolve)),
-            ("CHK", _) => Some(run_check(&mut scan, &mut health)),
+            ("CHK", _) => Some(run_check(&mut scan, &mut health, &mut lifetime)),
             ("B1", _) => Some(Ok(steps::expiry::run(&mut scan))),
             _ => None,
         };
@@ -61,6 +63,7 @@ pub fn run(portal: &str, mac: &str) -> Outcome {
                 return Outcome {
                     error: Some(err.line()),
                     health,
+                    lifetime,
                     expiry: scan.expiry.clone(),
                 };
             }
@@ -76,6 +79,7 @@ pub fn run(portal: &str, mac: &str) -> Outcome {
     Outcome {
         error: None,
         health,
+        lifetime,
         expiry: scan.expiry.clone(),
     }
 }
@@ -133,10 +137,31 @@ fn run_resolve(scan: &mut Scan, step: ResolveStep) -> Result<String, steps::Step
     result
 }
 
-fn run_check(scan: &mut Scan, health: &mut String) -> Result<String, steps::StepError> {
+fn run_check(
+    scan: &mut Scan,
+    health: &mut String,
+    lifetime: &mut String,
+) -> Result<String, steps::StepError> {
     let percent = steps::health::percent(scan);
     scan.health = Some(percent);
     *health = format!("{percent}%");
 
-    Ok(format!("[OK] health {percent}%."))
+    let mut bar = |done: usize, total: usize, avg: Option<f64>| {
+        let text = match avg {
+            Some(value) => format!("{value:.1}s"),
+            None => "-".to_string(),
+        };
+        let line = format!("{MARGIN}-> Lifetime: [{done}/{total}]  avg: {text}");
+        print!("\r{:<60}", line);
+        let _ = std::io::stdout().flush();
+    };
+
+    let value = steps::ping::run(scan, &mut bar);
+
+    print!("\r{}\r", " ".repeat(80));
+    let _ = std::io::stdout().flush();
+
+    *lifetime = value.clone();
+
+    Ok(format!("[OK] health {percent}% — lifetime {value}."))
 }

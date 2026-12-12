@@ -63,6 +63,7 @@ pub fn draw(page: usize) -> usize {
                 error: record.status.error.clone(),
                 error_type: record.status.error_type.clone(),
                 health: record.status.health.clone(),
+                lifetime: record.status.lifetime.clone(),
                 expiry: record.status.expiry.clone(),
             })
             .collect();

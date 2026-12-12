@@ -2,6 +2,7 @@ pub mod expiry;
 pub mod handshake;
 pub mod health;
 pub mod live;
+pub mod ping;
 pub mod vod;
 
 use serde_json::Value;
@@ -21,6 +22,7 @@ pub struct Scan {
     pub live_alive: usize,
     pub vod_checked: usize,
     pub vod_alive: usize,
+    pub ping_links: Vec<String>,
     pub health: Option<usize>,
     pub expiry: String,
 }
@@ -81,6 +83,7 @@ impl Scan {
             live_alive: 0,
             vod_checked: 0,
             vod_alive: 0,
+            ping_links: Vec::new(),
             health: None,
             expiry: "-".to_string(),
         }

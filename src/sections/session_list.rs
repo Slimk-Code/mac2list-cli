@@ -2,10 +2,9 @@ use crate::core::utils::domain_of;
 use crate::ui::{FRAME_WIDTH, MARGIN};
 
 const COL_NUMBER: usize = 4;
-const COL_PROVIDER: usize = 37;
-const COL_PING: usize = 6;
+const COL_PROVIDER: usize = 35;
+const COL_LIFETIME: usize = 8;
 const COL_HEALTH: usize = 8;
-const PING_PLACEHOLDER: &str = "-";
 
 pub struct Row {
     pub kind: String,
@@ -15,6 +14,7 @@ pub struct Row {
     pub error: String,
     pub error_type: String,
     pub health: String,
+    pub lifetime: String,
     pub expiry: String,
 }
 
@@ -23,12 +23,12 @@ pub fn render(rows: &[Row]) {
         "{:<n$}{:<p$}{:<i$}{:<h$}{}",
         "#",
         "Provider",
-        "Ping",
+        "Lifetime",
         "Health",
         "Expiry",
         n = COL_NUMBER,
         p = COL_PROVIDER,
-        i = COL_PING,
+        i = COL_LIFETIME,
         h = COL_HEALTH
     );
     println!("{MARGIN}{header}");
@@ -49,12 +49,12 @@ pub fn render(rows: &[Row]) {
             "{:<n$}{:<p$}{:<i$}{:<h$}{}",
             index + 1,
             provider,
-            PING_PLACEHOLDER,
+            row.lifetime.as_str(),
             row.health.as_str(),
             expiry,
             n = COL_NUMBER,
             p = COL_PROVIDER,
-            i = COL_PING,
+            i = COL_LIFETIME,
             h = COL_HEALTH
         );
         println!("{MARGIN}{line}");

@@ -30,6 +30,8 @@ pub struct Status {
     pub error_type: String,
     #[serde(default = "default_health")]
     pub health: String,
+    #[serde(default = "default_lifetime")]
+    pub lifetime: String,
     #[serde(default = "default_expiry")]
     pub expiry: String,
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -37,6 +39,10 @@ pub struct Status {
 }
 
 fn default_health() -> String {
+    "-".to_string()
+}
+
+fn default_lifetime() -> String {
     "-".to_string()
 }
 
@@ -201,6 +207,7 @@ impl SessionRecord {
                 error: "No".to_string(),
                 error_type: "-".to_string(),
                 health: "-".to_string(),
+                lifetime: "-".to_string(),
                 expiry: "-".to_string(),
                 exported_at: 0,
             },
@@ -258,6 +265,7 @@ pub fn save_status(
     error: &str,
     error_type: &str,
     health: &str,
+    lifetime: &str,
     expiry: &str,
 ) -> io::Result<PathBuf> {
     let mut record = load(portal, mac).unwrap_or_else(|| SessionRecord::new(portal, mac));
@@ -265,6 +273,7 @@ pub fn save_status(
     record.status.error = error.to_string();
     record.status.error_type = error_type.to_string();
     record.status.health = health.to_string();
+    record.status.lifetime = lifetime.to_string();
     record.status.expiry = expiry.to_string();
 
     save(&record)

@@ -134,6 +134,7 @@ pub fn resolve(
     let mut dead = 0usize;
     let mut unresolved = 0usize;
     let mut checked = 0usize;
+    let mut links = Vec::new();
 
     for (index, live) in scan.live_channels.iter_mut().enumerate() {
         let cmd = live.channel.cmd.clone();
@@ -163,6 +164,7 @@ pub fn resolve(
 
                         if health::check_link(&agent, &url).is_ok() {
                             alive += 1;
+                            links.push(url);
                         } else {
                             dead += 1;
                         }
@@ -182,6 +184,7 @@ pub fn resolve(
 
     scan.live_checked = checked;
     scan.live_alive = alive;
+    scan.ping_links = links;
 
     Ok(format!(
         "[OK] {alive}/{checked} live healthy ({unresolved} unresolved)."
