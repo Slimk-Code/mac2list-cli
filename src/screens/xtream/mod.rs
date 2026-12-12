@@ -62,7 +62,7 @@ pub fn draw(page: usize) -> usize {
                 scraped: record.status.scraped.clone(),
                 error: record.status.error.clone(),
                 error_type: record.status.error_type.clone(),
-                health: record.status.health.clone(),
+                speed: record.status.speed.clone(),
                 lifetime: record.status.lifetime.clone(),
                 expiry: record.status.expiry.clone(),
             })

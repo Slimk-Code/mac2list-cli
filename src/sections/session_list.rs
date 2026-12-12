@@ -4,7 +4,7 @@ use crate::ui::{FRAME_WIDTH, MARGIN};
 const COL_NUMBER: usize = 4;
 const COL_PROVIDER: usize = 33;
 const COL_LIFETIME: usize = 10;
-const COL_HEALTH: usize = 8;
+const COL_SPEED: usize = 10;
 
 pub struct Row {
     pub kind: String,
@@ -13,7 +13,7 @@ pub struct Row {
     pub scraped: String,
     pub error: String,
     pub error_type: String,
-    pub health: String,
+    pub speed: String,
     pub lifetime: String,
     pub expiry: String,
 }
@@ -24,12 +24,12 @@ pub fn render(rows: &[Row]) {
         "#",
         "Provider",
         "Lifetime",
-        "Health",
+        "Speed",
         "Expiry",
         n = COL_NUMBER,
         p = COL_PROVIDER,
         i = COL_LIFETIME,
-        h = COL_HEALTH
+        h = COL_SPEED
     );
     println!("{MARGIN}{header}");
     println!("{MARGIN}{}", "-".repeat(FRAME_WIDTH));
@@ -50,12 +50,12 @@ pub fn render(rows: &[Row]) {
             index + 1,
             provider,
             row.lifetime.as_str(),
-            row.health.as_str(),
+            row.speed.as_str(),
             expiry,
             n = COL_NUMBER,
             p = COL_PROVIDER,
             i = COL_LIFETIME,
-            h = COL_HEALTH
+            h = COL_SPEED
         );
         println!("{MARGIN}{line}");
     }
