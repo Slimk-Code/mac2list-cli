@@ -77,10 +77,13 @@ fn main() {
                 "N" => {
                     if let Some((portal, mac)) = screens::mac::new_session::run() {
                         let record = crate::core::session_store::SessionRecord::new(&portal, &mac);
-                        if let Err(err) = crate::core::session_store::save(&record) {
-                            println!("  [!] Could not save session: {err}");
+                        match crate::core::session_store::save(&record) {
+                            Ok(_) => {
+                                run_scan(&portal, &mac);
+                                list_page = 0;
+                            }
+                            Err(err) => println!("  [!] Could not save session: {err}"),
                         }
-                        list_page = 0;
                     }
                 }
                 "X" => next_screen = Some(Screen::Xtream),
@@ -181,10 +184,13 @@ fn main() {
                         let record = crate::core::session_store::SessionRecord::new_xtream(
                             &portal, &username, &password,
                         );
-                        if let Err(err) = crate::core::session_store::save(&record) {
-                            println!("  [!] Could not save session: {err}");
+                        match crate::core::session_store::save(&record) {
+                            Ok(_) => {
+                                run_xtream_scan(&portal, &username);
+                                list_page = 0;
+                            }
+                            Err(err) => println!("  [!] Could not save session: {err}"),
                         }
-                        list_page = 0;
                     }
                 }
                 "M" => {
@@ -312,16 +318,11 @@ fn open_session(choice: &str, list_page: &mut usize) -> Option<Screen> {
     let portal = record.session.portal.clone();
     let mac = record.session.mac.clone();
 
-    if record.status.scraped == "Yes" {
-        if record.status.error != "Yes" {
-            return Some(provider_screen(portal, mac));
-        }
+    if record.status.error == "Yes" {
         return Some(choice_screen(portal, mac, *list_page));
     }
 
-    run_scan(&portal, &mac);
-    *list_page = 0;
-    Some(Screen::Mac)
+    Some(provider_screen(portal, mac))
 }
 
 fn run_scan(portal: &str, mac: &str) {
@@ -415,16 +416,11 @@ fn open_xtream_session(choice: &str, list_page: &mut usize) -> Option<Screen> {
     let portal = record.session.portal.clone();
     let username = record.session.mac.clone();
 
-    if record.status.scraped == "Yes" {
-        if record.status.error != "Yes" {
-            return Some(xtream_provider_screen(portal, username));
-        }
+    if record.status.error == "Yes" {
         return Some(xtream_choice_screen(portal, username, *list_page));
     }
 
-    run_xtream_scan(&portal, &username);
-    *list_page = 0;
-    Some(Screen::Xtream)
+    Some(xtream_provider_screen(portal, username))
 }
 
 fn xtream_provider_screen(portal: String, username: String) -> Screen {
