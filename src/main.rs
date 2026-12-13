@@ -349,9 +349,9 @@ fn run_scan(portal: &str, mac: &str) {
                 "Yes",
                 error_type,
                 &outcome.health,
-                &outcome.lifetime,
-                &outcome.speed,
-                &outcome.expiry,
+                "-",
+                "-",
+                "-",
             );
         }
     }
@@ -452,9 +452,9 @@ fn run_xtream_scan(portal: &str, username: &str) {
                 "Yes",
                 error_type,
                 &outcome.health,
-                &outcome.lifetime,
-                &outcome.speed,
-                &outcome.expiry,
+                "-",
+                "-",
+                "-",
             );
         }
     }

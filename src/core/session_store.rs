@@ -352,42 +352,65 @@ pub fn list(kind: &str) -> io::Result<Vec<SessionRecord>> {
     }
 
     records.sort_by(|a, b| {
-        rank(a)
-            .cmp(&rank(b))
+        let (tier_a, product_a, speed_a, step_a) = metric_key(a);
+        let (tier_b, product_b, speed_b, step_b) = metric_key(b);
+
+        tier_a
+            .cmp(&tier_b)
+            .then_with(|| product_b.total_cmp(&product_a))
+            .then_with(|| speed_b.total_cmp(&speed_a))
+            .then_with(|| step_a.cmp(&step_b))
             .then_with(|| a.session.portal.cmp(&b.session.portal))
             .then_with(|| a.session.mac.cmp(&b.session.mac))
     });
     Ok(records)
 }
 
-/// Sort key: usable expiry date first (latest on top), then dateless
-/// sessions, then failures ordered by how early the step failed.
-fn rank(record: &SessionRecord) -> (u8, i64, u8) {
+/// Sort key: usable metrics first, best `lifetime * speed` on top. Failures and
+/// sessions without metrics share the bottom group; failures are ordered by how
+/// early the step failed (sessions without metrics use rank 4, so they follow).
+fn metric_key(record: &SessionRecord) -> (u8, f64, f64, u8) {
     if record.status.error == "Yes" {
-        return (2, 0, step_rank(&record.status.error_type));
+        return (1, 0.0, 0.0, step_rank(&record.status.error_type));
     }
 
-    match expiry_key(&record.status.expiry) {
-        Some(key) => (0, -key, 0),
-        None => (1, 0, 0),
+    match (
+        lifetime_secs(&record.status.lifetime),
+        speed_bps(&record.status.speed),
+    ) {
+        (Some(lifetime), Some(speed)) => (0, lifetime * speed, speed, 0),
+        _ => (1, 0.0, 0.0, 4),
     }
 }
 
-fn expiry_key(expiry: &str) -> Option<i64> {
-    let mut parts = expiry.trim().split('/');
-    let day: i64 = parts.next()?.trim().parse().ok()?;
-    let month: i64 = parts.next()?.trim().parse().ok()?;
-    let year: i64 = parts.next()?.trim().parse().ok()?;
+/// Seconds from a `Status.lifetime` value: `30+` counts as 30, `18.4s` as 18.4.
+fn lifetime_secs(lifetime: &str) -> Option<f64> {
+    let seconds = lifetime.trim().trim_end_matches('+').trim_end_matches('s');
+    seconds
+        .parse::<f64>()
+        .ok()
+        .filter(|value| value.is_finite())
+}
 
-    if parts.next().is_some()
-        || !(1..=31).contains(&day)
-        || !(1..=12).contains(&month)
-        || year <= 0
-    {
+/// Bits per second from a `Status.speed` value: `12.4Mbps`, `850Kbps`, `0bps`.
+fn speed_bps(speed: &str) -> Option<f64> {
+    let speed = speed.trim();
+    let (number, factor) = if let Some(number) = speed.strip_suffix("Mbps") {
+        (number, 1_000_000.0)
+    } else if let Some(number) = speed.strip_suffix("Kbps") {
+        (number, 1_000.0)
+    } else if let Some(number) = speed.strip_suffix("bps") {
+        (number, 1.0)
+    } else {
         return None;
-    }
+    };
 
-    Some(year * 10_000 + month * 100 + day)
+    number
+        .trim()
+        .parse::<f64>()
+        .ok()
+        .map(|value| value * factor)
+        .filter(|value| value.is_finite())
 }
 
 fn step_rank(error_type: &str) -> u8 {

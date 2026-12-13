@@ -86,9 +86,9 @@ fn run_steps(
         }
 
         let prefix = if filter {
-            format!("{}: ", phrase(name))
+            format!("-> {}: ", phrase(name))
         } else {
-            format!("step [{step_no}/{total}] {}: ", phrase(name))
+            format!("-> step {step_no}/{total} — {}: ", phrase(name))
         };
 
         let step = match (code, name) {
