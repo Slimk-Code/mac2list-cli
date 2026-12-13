@@ -42,10 +42,10 @@ pub fn draw(page: usize) -> usize {
         "[N] New session | [M] MAC | [Q] Quit".to_string()
     } else if pages > 1 {
         format!(
-            "[Enter] Next page | [1-{shown}] Scan # | [N] New session | [M] MAC | [Q] Quit"
+            "[Enter] Next page | [1-{shown}] # | [N] New session | [M] MAC | [Q] Quit"
         )
     } else {
-        format!("[1-{shown}] Scan # | [N] New session | [M] MAC | [Q] Quit")
+        format!("[1-{shown}] # | [N] New session | [M] MAC | [Q] Quit")
     };
 
     ui::clear();
@@ -88,12 +88,9 @@ pub fn next_page(page: usize) -> usize {
     }
 }
 
-pub fn prompt_choice() {
+pub fn prompt_choice(reason: &str) {
     println!();
     println!();
-    print!(
-        "{}your Provider is not working, [D]elete / [R]escan > ",
-        ui::MARGIN
-    );
+    print!("{}{reason}, [D]elete / [R]escan > ", ui::MARGIN);
     let _ = std::io::stdout().flush();
 }

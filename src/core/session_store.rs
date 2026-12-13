@@ -366,21 +366,25 @@ pub fn list(kind: &str) -> io::Result<Vec<SessionRecord>> {
     Ok(records)
 }
 
-/// Sort key: usable metrics first, best `lifetime * speed` on top. Failures and
-/// sessions without metrics share the bottom group; failures are ordered by how
-/// early the step failed (sessions without metrics use rank 4, so they follow).
+/// Sort key: scanned sessions first, best `lifetime * speed` on top. Failures and
+/// unscanned (pending) sessions share the bottom group; failures are ordered by
+/// how early the step failed, pending sessions follow.
 fn metric_key(record: &SessionRecord) -> (u8, f64, f64, u8) {
-    if record.status.error == "Yes" {
-        return (1, 0.0, 0.0, step_rank(&record.status.error_type));
+    let status = &record.status;
+
+    if status.error == "Yes" || status.scraped != "Yes" {
+        let step = if status.error == "Yes" {
+            step_rank(&status.error_type)
+        } else {
+            4
+        };
+        return (1, 0.0, 0.0, step);
     }
 
-    match (
-        lifetime_secs(&record.status.lifetime),
-        speed_bps(&record.status.speed),
-    ) {
-        (Some(lifetime), Some(speed)) => (0, lifetime * speed, speed, 0),
-        _ => (1, 0.0, 0.0, 4),
-    }
+    let lifetime = lifetime_secs(&status.lifetime).unwrap_or(0.0);
+    let speed = speed_bps(&status.speed).unwrap_or(0.0);
+
+    (0, lifetime * speed, speed, 0)
 }
 
 /// Seconds from a `Status.lifetime` value: `30+` counts as 30, `18.4s` as 18.4.

@@ -39,7 +39,7 @@ pub fn render(rows: &[Row]) {
         let expiry = if row.error == "Yes" {
             row.error_type.as_str()
         } else if row.scraped == "No" {
-            "-"
+            "pending"
         } else if row.expiry == "-" {
             "unknown"
         } else {

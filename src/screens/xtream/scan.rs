@@ -69,20 +69,21 @@ fn run_steps(
     let total = plan.iter().filter(|(_, name)| !is_filter(name)).count();
     let mut step_no = 0usize;
 
+    if with_lifetime {
+        draw(0);
+    } else {
+        super::provider::draw(portal, username);
+    }
+    println!();
+    println!();
+    println!("{MARGIN}{header}");
+    println!();
+
     for (code, name) in plan.iter().copied() {
         let filter = is_filter(name);
 
         if !filter {
             step_no += 1;
-            if with_lifetime {
-                draw(0);
-            } else {
-                super::provider::draw(portal, username);
-            }
-            println!();
-            println!();
-            println!("{MARGIN}{header}");
-            println!();
         }
 
         let prefix = if filter {
@@ -90,6 +91,12 @@ fn run_steps(
         } else {
             format!("-> step {step_no}/{total} — {}: ", phrase(name))
         };
+
+        if code == "CHK" {
+            let probe = format!("{MARGIN}{prefix}");
+            print!("\r{probe:<110}");
+            let _ = std::io::stdout().flush();
+        }
 
         let step = match (code, name) {
             ("A1", _) => Some(steps::handshake::run(&mut scan)),
@@ -115,23 +122,18 @@ fn run_steps(
         match step {
             Some(Ok(line)) => {
                 if !filter {
-                    println!("{MARGIN}{prefix}{}", clean(&line));
+                    let text = format!("{MARGIN}{prefix}{}", clean(&line));
+                    print!("\r{text:<110.110}");
                 }
             }
             Some(Err(err)) => {
                 if filter {
-                    if with_lifetime {
-                        draw(0);
-                    } else {
-                        super::provider::draw(portal, username);
-                    }
-                    println!();
-                    println!();
-                    println!("{MARGIN}{header}");
                     println!();
                 }
-                println!("{MARGIN}{prefix}failed - {}.", err.detail);
+                let text = format!("{MARGIN}{prefix}failed - {}.", err.detail);
+                print!("\r{text:<110.110}");
                 let _ = std::io::stdout().flush();
+                println!();
                 sleep(Duration::from_millis(1500));
                 return Outcome {
                     error: Some(err.line()),
@@ -143,7 +145,8 @@ fn run_steps(
             }
             None => {
                 if !filter {
-                    println!("{MARGIN}{prefix}ok");
+                    let text = format!("{MARGIN}{prefix}ok");
+                    print!("\r{text:<110.110}");
                 }
             }
         }
@@ -153,6 +156,8 @@ fn run_steps(
             sleep(Duration::from_millis(1500));
         }
     }
+
+    println!();
 
     if !with_lifetime {
         let percent = steps::health::percent(&scan);
@@ -198,7 +203,7 @@ fn run_fetch(
         last = Some(now);
 
         let line = format!("{MARGIN}{prefix}[{done}/{total}]");
-        print!("\r{:<80}", line);
+        print!("\r{:<110}", line);
         let _ = std::io::stdout().flush();
     };
 
@@ -228,7 +233,7 @@ fn run_resolve(
         if fails > 0 {
             line.push_str(&format!("  |  {fails} failed"));
         }
-        print!("\r{:<80}", line);
+        print!("\r{:<110}", line);
         let _ = std::io::stdout().flush();
     };
 
@@ -261,7 +266,7 @@ fn run_metrics(
             None => "-".to_string(),
         };
         let line = format!("{MARGIN}{prefix}[{done}/{total}]  avg: {text}  {rate_text}");
-        print!("\r{:<80}", line);
+        print!("\r{:<110}", line);
         let _ = std::io::stdout().flush();
     };
 

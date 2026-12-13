@@ -318,8 +318,16 @@ fn open_session(choice: &str, list_page: &mut usize) -> Option<Screen> {
     let portal = record.session.portal.clone();
     let mac = record.session.mac.clone();
 
-    if record.status.error == "Yes" {
-        return Some(choice_screen(portal, mac, *list_page));
+    let failed = record.status.error == "Yes";
+    let pending = record.status.scraped != "Yes";
+
+    if failed || pending {
+        let reason = if failed {
+            "your Provider is not working"
+        } else {
+            "this session has not been scanned"
+        };
+        return Some(choice_screen(portal, mac, *list_page, reason));
     }
 
     Some(provider_screen(portal, mac))
@@ -365,10 +373,10 @@ fn run_health_scan(portal: &str, mac: &str) {
     }
 }
 
-fn choice_screen(portal: String, mac: String, page: usize) -> Screen {
+fn choice_screen(portal: String, mac: String, page: usize, reason: &str) -> Screen {
     loop {
         screens::mac::draw(page);
-        screens::mac::prompt_choice();
+        screens::mac::prompt_choice(reason);
 
         let mut input = String::new();
         if std::io::stdin().read_line(&mut input).unwrap_or(0) == 0 {
@@ -416,8 +424,16 @@ fn open_xtream_session(choice: &str, list_page: &mut usize) -> Option<Screen> {
     let portal = record.session.portal.clone();
     let username = record.session.mac.clone();
 
-    if record.status.error == "Yes" {
-        return Some(xtream_choice_screen(portal, username, *list_page));
+    let failed = record.status.error == "Yes";
+    let pending = record.status.scraped != "Yes";
+
+    if failed || pending {
+        let reason = if failed {
+            "your Provider is not working"
+        } else {
+            "this session has not been scanned"
+        };
+        return Some(xtream_choice_screen(portal, username, *list_page, reason));
     }
 
     Some(xtream_provider_screen(portal, username))
@@ -468,10 +484,10 @@ fn run_xtream_health_scan(portal: &str, username: &str) {
     }
 }
 
-fn xtream_choice_screen(portal: String, username: String, page: usize) -> Screen {
+fn xtream_choice_screen(portal: String, username: String, page: usize, reason: &str) -> Screen {
     loop {
         screens::xtream::draw(page);
-        screens::xtream::prompt_choice();
+        screens::xtream::prompt_choice(reason);
 
         let mut input = String::new();
         if std::io::stdin().read_line(&mut input).unwrap_or(0) == 0 {
