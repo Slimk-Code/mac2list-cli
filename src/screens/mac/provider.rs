@@ -7,7 +7,7 @@ use crate::core::session_store::{self, Data};
 use crate::sections;
 use crate::ui::{self, MARGIN};
 
-const MENU: &str = "[R] Rescan  |  [D] Delete  |  [S] Setting";
+const MENU: &str = "[R] Rescan  |  [D] Delete";
 
 pub fn render(portal: &str, mac: &str) {
     let data = load_data(portal, mac);
@@ -106,7 +106,7 @@ fn load_data(portal: &str, mac: &str) -> Data {
 fn page(portal: &str, mac: &str, data: &Data) {
     ui::clear();
     ui::header(&title_of(portal, mac));
-    sections::provider_menu::render(&info_of(portal, mac, data));
+    sections::provider_menu::render(&info_of(data));
 }
 
 fn show(portal: &str, mac: &str, data: &Data) {
@@ -114,7 +114,7 @@ fn show(portal: &str, mac: &str, data: &Data) {
     ui::footer_back(MENU);
 }
 
-fn info_of(portal: &str, mac: &str, data: &Data) -> sections::provider_menu::Info {
+fn info_of(data: &Data) -> sections::provider_menu::Info {
     let scraped_sections = data.scraped_sections();
     let updated = if data.scraped_at > 0 {
         scrape::time_ago(data.scraped_at)
@@ -125,9 +125,6 @@ fn info_of(portal: &str, mac: &str, data: &Data) -> sections::provider_menu::Inf
     let live_resolved = data.live.resolved_channels();
     let vod_resolved = data.vod.resolved_items();
     let series_resolved = data.series.resolved_series();
-    let exported = session_store::load(portal, mac)
-        .map(|record| record.status.exported_at > 0)
-        .unwrap_or(false);
 
     sections::provider_menu::Info {
         scraped_sections,
@@ -138,7 +135,6 @@ fn info_of(portal: &str, mac: &str, data: &Data) -> sections::provider_menu::Inf
         vod_total: data.vod.grand_total,
         series_resolved,
         series_total: data.series.grand_total,
-        exported,
     }
 }
 

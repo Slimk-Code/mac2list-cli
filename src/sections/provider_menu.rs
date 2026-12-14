@@ -10,7 +10,6 @@ pub struct Info {
     pub vod_total: usize,
     pub series_resolved: usize,
     pub series_total: usize,
-    pub exported: bool,
 }
 
 pub fn render(info: &Info) {
@@ -47,9 +46,8 @@ pub fn render(info: &Info) {
         "Download", "Coming soon"
     );
     println!(
-        "{MARGIN}[6] {:<35}   {}",
-        "Export to m3u",
-        if info.exported { "Exported" } else { "Ready" }
+        "{MARGIN}[6] {:<35}   {} ch, {} movies, {} series",
+        "Export to m3u", info.live_resolved, info.vod_resolved, info.series_resolved
     );
 }
 

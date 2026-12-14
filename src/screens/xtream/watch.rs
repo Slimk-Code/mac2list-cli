@@ -34,7 +34,7 @@ fn browse(portal: &str, username: &str, kind: MediaKind, vlc: &Option<String>) {
     let mut page = 0usize;
 
     loop {
-        draw(title, page, pages, &items);
+        draw(title, page, pages, &items, right_label(kind));
 
         let choice = read_choice();
         match choice.as_str() {
@@ -60,7 +60,7 @@ fn browse(portal: &str, username: &str, kind: MediaKind, vlc: &Option<String>) {
     }
 }
 
-fn draw(title: &str, page: usize, pages: usize, items: &[Item]) {
+fn draw(title: &str, page: usize, pages: usize, items: &[Item], right_label: &str) {
     let total = items.len();
     let start = page * PAGE_SIZE;
     let end = (start + PAGE_SIZE).min(total);
@@ -68,16 +68,21 @@ fn draw(title: &str, page: usize, pages: usize, items: &[Item]) {
 
     ui::clear();
     ui::header(&format!(
-        "{title} — Page {}/{} — {} total",
+        "{title} — Page {}/{} — {} items",
         page + 1,
         pages,
         total
     ));
-    println!("{MARGIN}{:<4} {}", "#", "Name");
+    println!("{MARGIN}{:<4} {:<48} {:<10}", "#", "Name", right_label);
     println!("{MARGIN}{}", "-".repeat(FRAME_WIDTH));
 
     for (offset, item) in items[start..end].iter().enumerate() {
-        println!("{MARGIN}{:<4} {}", offset + 1, clip(&item.text, 50));
+        println!(
+            "{MARGIN}{:<4} {:<48} {:<10}",
+            offset + 1,
+            clip(&item.name, 48),
+            clip(&item.right, 10)
+        );
     }
 
     let mut menu = String::new();
@@ -89,7 +94,8 @@ fn draw(title: &str, page: usize, pages: usize, items: &[Item]) {
 }
 
 struct Item {
-    text: String,
+    name: String,
+    right: String,
     urls: Vec<(String, String)>,
 }
 
@@ -101,7 +107,8 @@ fn live_items(section: &Section) -> Vec<Item> {
         .flat_map(|category| category.channels.iter())
         .filter(|channel| !channel.resolved_url.trim().is_empty())
         .map(|channel| Item {
-            text: channel.name.clone(),
+            name: channel.name.clone(),
+            right: channel.id.chars().take(8).collect(),
             urls: vec![(channel.name.clone(), channel.resolved_url.clone())],
         })
         .collect()
@@ -115,7 +122,8 @@ fn movie_items(section: &Section) -> Vec<Item> {
         .flat_map(|category| category.items.iter())
         .filter(|item| !item.resolved_url.trim().is_empty())
         .map(|item| Item {
-            text: item.name.clone(),
+            name: item.name.clone(),
+            right: item.id.chars().take(8).collect(),
             urls: vec![(item.name.clone(), item.resolved_url.clone())],
         })
         .collect()
@@ -158,7 +166,8 @@ fn series_items(section: &Section) -> Vec<Item> {
             }
 
             items.push(Item {
-                text: format!("{} ({}/{})", series.name, urls.len(), total),
+                name: series.name.clone(),
+                right: total.to_string(),
                 urls,
             });
         }
@@ -299,6 +308,13 @@ fn title(kind: MediaKind) -> &'static str {
         MediaKind::Live => "Live Channels",
         MediaKind::Vod => "VOD Movies",
         MediaKind::Series => "Series",
+    }
+}
+
+fn right_label(kind: MediaKind) -> &'static str {
+    match kind {
+        MediaKind::Live | MediaKind::Vod => "ID",
+        MediaKind::Series => "Episodes",
     }
 }
 

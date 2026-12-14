@@ -12,10 +12,14 @@ pub fn footer(menu: &str) {
     let _ = std::io::stdout().flush();
 }
 
+/// Prints the menu with `right` pushed to the right edge of the frame.
+pub fn footer_right(left: &str, right: &str) {
+    let pad = FRAME_WIDTH.saturating_sub(left.chars().count() + right.chars().count());
+
+    footer(&format!("{left}{}{right}", " ".repeat(pad)));
+}
+
 /// Prints the menu with `[B] Back` pushed to the right edge of the frame.
 pub fn footer_back(left: &str) {
-    let back = "[B] Back";
-    let pad = FRAME_WIDTH.saturating_sub(left.chars().count() + back.chars().count());
-
-    footer(&format!("{left}{}{back}", " ".repeat(pad)));
+    footer_right(left, "[B] Back");
 }

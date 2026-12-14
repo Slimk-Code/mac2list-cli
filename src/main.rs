@@ -154,10 +154,6 @@ fn main() {
                     screens::mac::provider::render(portal, mac);
                     screens::mac::export::run(portal, mac);
                 }
-                "S" => {
-                    screens::mac::provider::render(portal, mac);
-                    screens::mac::provider::coming_soon("Setting");
-                }
                 "R" => {
                     run_scan(portal, mac);
                     list_page = 0;
@@ -269,10 +265,6 @@ fn main() {
                 "6" => {
                     screens::xtream::provider::render(portal, username);
                     screens::xtream::export::run(portal, username);
-                }
-                "S" => {
-                    screens::xtream::provider::render(portal, username);
-                    screens::xtream::provider::coming_soon("Setting");
                 }
                 "R" => {
                     run_xtream_scan(portal, username);

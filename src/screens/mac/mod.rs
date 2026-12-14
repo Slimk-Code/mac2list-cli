@@ -39,13 +39,13 @@ pub fn draw(page: usize) -> usize {
         count
     );
     let menu = if count == 0 {
-        "[N] New session | [M] More | [Q] Quit".to_string()
+        "[N] New session | [M] More".to_string()
     } else if pages > 1 {
         format!(
             "[Enter] Next page | [1-{shown}] # | [N] New session | [M] More | [Q] Quit"
         )
     } else {
-        format!("[1-{shown}] # | [N] New session | [M] More | [Q] Quit")
+        format!("[1-{shown}] # | [N] New session | [M] More")
     };
 
     ui::clear();
@@ -69,7 +69,11 @@ pub fn draw(page: usize) -> usize {
             .collect();
         sections::session_list::render(&rows);
     }
-    ui::footer(&menu);
+    if count == 0 || pages == 1 {
+        ui::footer_right(&menu, "[Q] Quit");
+    } else {
+        ui::footer(&menu);
+    }
 
     page
 }
