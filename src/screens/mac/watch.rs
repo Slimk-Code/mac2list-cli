@@ -6,49 +6,14 @@ use std::time::Duration;
 
 use crate::core::session_store::{self, Data, Section};
 use crate::core::settings::{self, Settings};
-use crate::sections;
 use crate::ui::{self, FRAME_WIDTH, MARGIN};
 
 use super::PAGE_SIZE;
 use super::media::MediaKind;
 
-pub fn run(portal: &str, mac: &str) {
+pub fn run(kind: MediaKind, portal: &str, mac: &str) {
     let vlc = vlc_path();
-
-    loop {
-        let data = load_data(portal, mac);
-        show(&data, &vlc);
-
-        let choice = read_choice();
-        match choice.as_str() {
-            "B" => return,
-            "1" => browse(portal, mac, MediaKind::Live, &vlc),
-            "2" => browse(portal, mac, MediaKind::Vod, &vlc),
-            "3" => browse(portal, mac, MediaKind::Series, &vlc),
-            _ => invalid(),
-        }
-    }
-}
-
-fn show(data: &Data, vlc: &Option<String>) {
-    ui::clear();
-    ui::header(&format!("{} — Watch", ui::APP_NAME));
-    sections::watch_menu::render(&info(data));
-
-    if vlc.is_none() {
-        println!("{MARGIN}[i] VLC not configured — playback disabled.");
-        println!();
-    }
-
-    ui::footer("[B] Back");
-}
-
-fn info(data: &Data) -> sections::watch_menu::Info {
-    sections::watch_menu::Info {
-        live: data.live.resolved_channels(),
-        movies: data.vod.resolved_items(),
-        series: data.series.resolved_series(),
-    }
+    browse(portal, mac, kind, &vlc);
 }
 
 fn browse(portal: &str, mac: &str, kind: MediaKind, vlc: &Option<String>) {
@@ -119,8 +84,8 @@ fn draw(title: &str, page: usize, pages: usize, items: &[Item]) {
     if pages > 1 {
         menu.push_str("[Enter] Next page  |  ");
     }
-    menu.push_str(&format!("[1-{shown}] Play  |  [B] Back"));
-    ui::footer(&menu);
+    menu.push_str(&format!("[1-{shown}] Play"));
+    ui::footer_back(&menu);
 }
 
 struct Item {

@@ -237,17 +237,17 @@ fn paint<T: Clone>(picker: &Picker, entries: &[Entry<T>], page: usize) -> Painte
 
     let footer = if pending > 0 {
         format!(
-            "[Enter] Next page  |  [A] {} ALL  |  [1-{selectable}] Select #  |  [B] Back",
+            "[Enter] Next page  |  [A] {} ALL  |  [1-{selectable}] #",
             picker.action
         )
     } else {
-        format!("[Enter] Next page  |  [1-{selectable}] Select #  |  [B] Back")
+        format!("[Enter] Next page  |  [1-{selectable}] #")
     };
 
     ui::clear();
     ui::header(&title);
     sections::picker_menu::render(&rows, picker.right_label);
-    ui::footer(&footer);
+    ui::footer_back(&footer);
 
     Painted { page, pages, keys }
 }

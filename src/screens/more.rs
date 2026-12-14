@@ -6,9 +6,9 @@ use crate::ui::{self, FRAME_WIDTH, MARGIN};
 
 pub fn render(from_mac: bool) {
     let menu = if from_mac {
-        "[1-3] Select  |  [X] Xtream  |  [B] Back  |  [Q] Quit"
+        "[1-3] Select  |  [X] Xtream"
     } else {
-        "[1-3] Select  |  [M] MAC  |  [B] Back  |  [Q] Quit"
+        "[1-3] Select  |  [M] MAC"
     };
 
     ui::clear();
@@ -32,7 +32,7 @@ pub fn render(from_mac: bool) {
     println!();
     println!("{MARGIN}[3] {:<35}   {}", "Settings", "Coming soon");
 
-    ui::footer(menu);
+    ui::footer_back(menu);
 }
 
 pub fn coming_soon(feature: &str) {

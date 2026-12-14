@@ -11,3 +11,11 @@ pub fn footer(menu: &str) {
     print!("{MARGIN}> ");
     let _ = std::io::stdout().flush();
 }
+
+/// Prints the menu with `[B] Back` pushed to the right edge of the frame.
+pub fn footer_back(left: &str) {
+    let back = "[B] Back";
+    let pad = FRAME_WIDTH.saturating_sub(left.chars().count() + back.chars().count());
+
+    footer(&format!("{left}{}{back}", " ".repeat(pad)));
+}

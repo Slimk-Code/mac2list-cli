@@ -26,12 +26,12 @@ pub fn render(kind: MediaKind, portal: &str, mac: &str) {
 
     let rows = rows(kind, &data);
     let title = format!("{} — {}", ui::APP_NAME, kind.title());
-    let footer = format!("[1-{}] Pick step  |  [B] Back", rows.len());
+    let footer = format!("[1-{}] #", rows.len());
 
     ui::clear();
     ui::header(&title);
     sections::media_menu::render(&rows);
-    ui::footer(&footer);
+    ui::footer_back(&footer);
 }
 
 fn rows(kind: MediaKind, data: &Data) -> Vec<sections::media_menu::Row> {
@@ -47,6 +47,7 @@ fn rows(kind: MediaKind, data: &Data) -> Vec<sections::media_menu::Row> {
                     "Resolve live stream URL",
                     format!("{resolved}/{channels} channels"),
                 ),
+                row_gap("Watch", format!("{resolved} ch")),
             ]
         }
         MediaKind::Vod => {
@@ -64,6 +65,7 @@ fn rows(kind: MediaKind, data: &Data) -> Vec<sections::media_menu::Row> {
                     "Resolve VOD stream URL",
                     format!("{resolved}/{movies} movies"),
                 ),
+                row_gap("Watch", format!("{resolved} movies")),
             ]
         }
         MediaKind::Series => {
@@ -86,6 +88,7 @@ fn rows(kind: MediaKind, data: &Data) -> Vec<sections::media_menu::Row> {
                     "Resolve episode stream URL",
                     format!("{resolved_episodes}/{total_episodes} episodes"),
                 ),
+                row_gap("Watch", format!("{fetched_series} series")),
             ]
         }
     }
@@ -184,5 +187,14 @@ fn row(title: &str, status: String) -> sections::media_menu::Row {
     sections::media_menu::Row {
         title: title.to_string(),
         status,
+        gap_before: false,
+    }
+}
+
+fn row_gap(title: &str, status: String) -> sections::media_menu::Row {
+    sections::media_menu::Row {
+        title: title.to_string(),
+        status,
+        gap_before: true,
     }
 }

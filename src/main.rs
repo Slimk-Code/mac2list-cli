@@ -108,7 +108,6 @@ fn main() {
                     list_page = 0;
                     next_screen = Some(if *from_mac { Screen::Mac } else { Screen::Xtream })
                 }
-                "Q" => break,
                 _ => {}
             },
             Screen::MacProvider { portal, mac } => match choice.as_str() {
@@ -149,13 +148,9 @@ fn main() {
                 }
                 "5" => {
                     screens::mac::provider::render(portal, mac);
-                    screens::mac::watch::run(portal, mac);
-                }
-                "6" => {
-                    screens::mac::provider::render(portal, mac);
                     screens::mac::provider::coming_soon("Download");
                 }
-                "7" => {
+                "6" => {
                     screens::mac::provider::render(portal, mac);
                     screens::mac::export::run(portal, mac);
                 }
@@ -168,8 +163,12 @@ fn main() {
                     list_page = 0;
                     next_screen = Some(Screen::Mac);
                 }
+                "D" => {
+                    let _ = crate::core::session_store::delete(portal, mac);
+                    list_page = 0;
+                    next_screen = Some(Screen::Mac);
+                }
                 "B" => next_screen = Some(Screen::Mac),
-                "Q" => break,
                 _ => {}
             },
             Screen::MacMedia { portal, mac, kind } => match choice.as_str() {
@@ -183,8 +182,17 @@ fn main() {
                     }
                 },
                 "3" => match *kind {
+                    screens::mac::media::MediaKind::Live
+                    | screens::mac::media::MediaKind::Vod => {
+                        screens::mac::watch::run(*kind, portal, mac)
+                    }
                     screens::mac::media::MediaKind::Series => {
                         screens::mac::episodes::resolve(portal, mac)
+                    }
+                },
+                "4" => match *kind {
+                    screens::mac::media::MediaKind::Series => {
+                        screens::mac::watch::run(*kind, portal, mac)
                     }
                     _ => {}
                 },
@@ -194,7 +202,6 @@ fn main() {
                         mac: mac.clone(),
                     })
                 }
-                "Q" => break,
                 _ => {}
             },
             Screen::Xtream => match choice.as_str() {
@@ -257,13 +264,9 @@ fn main() {
                 }
                 "5" => {
                     screens::xtream::provider::render(portal, username);
-                    screens::xtream::watch::run(portal, username);
-                }
-                "6" => {
-                    screens::xtream::provider::render(portal, username);
                     screens::xtream::provider::coming_soon("Download");
                 }
-                "7" => {
+                "6" => {
                     screens::xtream::provider::render(portal, username);
                     screens::xtream::export::run(portal, username);
                 }
@@ -276,8 +279,12 @@ fn main() {
                     list_page = 0;
                     next_screen = Some(Screen::Xtream);
                 }
+                "D" => {
+                    let _ = crate::core::session_store::delete(portal, username);
+                    list_page = 0;
+                    next_screen = Some(Screen::Xtream);
+                }
                 "B" => next_screen = Some(Screen::Xtream),
-                "Q" => break,
                 _ => {}
             },
             Screen::XtreamMedia {
@@ -291,7 +298,6 @@ fn main() {
                         username: username.clone(),
                     })
                 }
-                "Q" => break,
                 "1" => screens::xtream::fetch::run(*kind, portal, username),
                 "2" => match *kind {
                     screens::xtream::media::MediaKind::Live
@@ -302,11 +308,21 @@ fn main() {
                         screens::xtream::episodes::fetch(portal, username)
                     }
                 },
-                "3" => {
-                    if matches!(*kind, screens::xtream::media::MediaKind::Series) {
-                        screens::xtream::episodes::resolve(portal, username);
+                "3" => match *kind {
+                    screens::xtream::media::MediaKind::Live
+                    | screens::xtream::media::MediaKind::Vod => {
+                        screens::xtream::watch::run(*kind, portal, username)
                     }
-                }
+                    screens::xtream::media::MediaKind::Series => {
+                        screens::xtream::episodes::resolve(portal, username)
+                    }
+                },
+                "4" => match *kind {
+                    screens::xtream::media::MediaKind::Series => {
+                        screens::xtream::watch::run(*kind, portal, username)
+                    }
+                    _ => {}
+                },
                 _ => {}
             },
         }

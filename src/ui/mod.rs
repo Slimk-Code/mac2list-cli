@@ -5,7 +5,7 @@ pub const APP_NAME: &str = "Mac2List V1.0";
 mod footer;
 mod header;
 
-pub use footer::footer;
+pub use footer::{footer, footer_back};
 pub use header::header;
 
 /// Set the console window title (title bar / taskbar tab).

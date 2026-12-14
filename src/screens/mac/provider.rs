@@ -7,7 +7,7 @@ use crate::core::session_store::{self, Data};
 use crate::sections;
 use crate::ui::{self, MARGIN};
 
-const MENU: &str = "[R] Rescan  |  [S] Setting  |  [B] Back";
+const MENU: &str = "[R] Rescan  |  [D] Delete  |  [S] Setting";
 
 pub fn render(portal: &str, mac: &str) {
     let data = load_data(portal, mac);
@@ -111,7 +111,7 @@ fn page(portal: &str, mac: &str, data: &Data) {
 
 fn show(portal: &str, mac: &str, data: &Data) {
     page(portal, mac, data);
-    ui::footer(MENU);
+    ui::footer_back(MENU);
 }
 
 fn info_of(portal: &str, mac: &str, data: &Data) -> sections::provider_menu::Info {
@@ -138,9 +138,6 @@ fn info_of(portal: &str, mac: &str, data: &Data) -> sections::provider_menu::Inf
         vod_total: data.vod.grand_total,
         series_resolved,
         series_total: data.series.grand_total,
-        watch_live: live_resolved,
-        watch_vod: vod_resolved,
-        watch_series: series_resolved,
         exported,
     }
 }
