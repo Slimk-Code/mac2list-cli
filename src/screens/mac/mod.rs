@@ -39,13 +39,13 @@ pub fn draw(page: usize) -> usize {
         count
     );
     let menu = if count == 0 {
-        "[N] New session | [X] Xtream | [Q] Quit".to_string()
+        "[N] New session | [M] More | [Q] Quit".to_string()
     } else if pages > 1 {
         format!(
-            "[Enter] Next page | [1-{shown}] # | [N] New session | [X] Xtream | [Q] Quit"
+            "[Enter] Next page | [1-{shown}] # | [N] New session | [M] More | [Q] Quit"
         )
     } else {
-        format!("[1-{shown}] # | [N] New session | [X] Xtream | [Q] Quit")
+        format!("[1-{shown}] # | [N] New session | [M] More | [Q] Quit")
     };
 
     ui::clear();

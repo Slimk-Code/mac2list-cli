@@ -7,7 +7,7 @@ use crate::core::session_store::{self, Data};
 use crate::sections;
 use crate::ui::{self, MARGIN};
 
-const MENU: &str = "[H] Health scan  |  [S] Setting  |  [B] Back";
+const MENU: &str = "[R] Rescan  |  [S] Setting  |  [B] Back";
 
 pub fn render(portal: &str, username: &str) {
     let data = load_data(portal, username);
@@ -112,10 +112,6 @@ fn page(portal: &str, username: &str, data: &Data) {
 fn show(portal: &str, username: &str, data: &Data) {
     page(portal, username, data);
     ui::footer(MENU);
-}
-
-pub(crate) fn draw(portal: &str, username: &str) {
-    show(portal, username, &load_data(portal, username));
 }
 
 fn info_of(portal: &str, username: &str, data: &Data) -> sections::provider_menu::Info {

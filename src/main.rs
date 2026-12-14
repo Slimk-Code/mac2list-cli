@@ -26,6 +26,7 @@ enum Screen {
         mac: String,
         kind: screens::mac::media::MediaKind,
     },
+    More { from_mac: bool },
     Xtream,
     XtreamProvider { portal: String, username: String },
     XtreamMedia {
@@ -46,6 +47,7 @@ fn main() {
             Screen::Mac => {
                 list_page = screens::mac::render(list_page);
             }
+            Screen::More { from_mac } => screens::more::render(*from_mac),
             Screen::MacProvider { portal, mac } => screens::mac::provider::render(portal, mac),
             Screen::MacMedia { portal, mac, kind } => {
                 screens::mac::media::render(*kind, portal, mac)
@@ -86,9 +88,28 @@ fn main() {
                         }
                     }
                 }
-                "X" => next_screen = Some(Screen::Xtream),
+                "M" => next_screen = Some(Screen::More { from_mac: true }),
                 "Q" => break,
                 other => next_screen = open_session(other, &mut list_page),
+            },
+            Screen::More { from_mac } => match choice.as_str() {
+                "1" => screens::more::coming_soon("Find in all providers"),
+                "2" => screens::more::coming_soon("Scan all providers"),
+                "3" => screens::more::coming_soon("Settings"),
+                "X" if *from_mac => {
+                    list_page = 0;
+                    next_screen = Some(Screen::Xtream);
+                }
+                "M" if !*from_mac => {
+                    list_page = 0;
+                    next_screen = Some(Screen::Mac);
+                }
+                "B" => {
+                    list_page = 0;
+                    next_screen = Some(if *from_mac { Screen::Mac } else { Screen::Xtream })
+                }
+                "Q" => break,
+                _ => {}
             },
             Screen::MacProvider { portal, mac } => match choice.as_str() {
                 "1" => {
@@ -142,9 +163,10 @@ fn main() {
                     screens::mac::provider::render(portal, mac);
                     screens::mac::provider::coming_soon("Setting");
                 }
-                "H" => {
-                    screens::mac::provider::render(portal, mac);
-                    run_health_scan(portal, mac);
+                "R" => {
+                    run_scan(portal, mac);
+                    list_page = 0;
+                    next_screen = Some(Screen::Mac);
                 }
                 "B" => next_screen = Some(Screen::Mac),
                 "Q" => break,
@@ -193,10 +215,7 @@ fn main() {
                         }
                     }
                 }
-                "M" => {
-                    list_page = 0;
-                    next_screen = Some(Screen::Mac);
-                }
+                "M" => next_screen = Some(Screen::More { from_mac: false }),
                 "Q" => break,
                 other => next_screen = open_xtream_session(other, &mut list_page),
             },
@@ -252,9 +271,10 @@ fn main() {
                     screens::xtream::provider::render(portal, username);
                     screens::xtream::provider::coming_soon("Setting");
                 }
-                "H" => {
-                    screens::xtream::provider::render(portal, username);
-                    run_xtream_health_scan(portal, username);
+                "R" => {
+                    run_xtream_scan(portal, username);
+                    list_page = 0;
+                    next_screen = Some(Screen::Xtream);
                 }
                 "B" => next_screen = Some(Screen::Xtream),
                 "Q" => break,
@@ -365,14 +385,6 @@ fn run_scan(portal: &str, mac: &str) {
     }
 }
 
-fn run_health_scan(portal: &str, mac: &str) {
-    let outcome = screens::mac::scan::run_health(portal, mac);
-
-    if outcome.error.is_none() {
-        let _ = crate::core::session_store::save_health(portal, mac, &outcome.health);
-    }
-}
-
 fn choice_screen(portal: String, mac: String, page: usize, reason: &str) -> Screen {
     loop {
         screens::mac::draw(page);
@@ -473,14 +485,6 @@ fn run_xtream_scan(portal: &str, username: &str) {
                 "-",
             );
         }
-    }
-}
-
-fn run_xtream_health_scan(portal: &str, username: &str) {
-    let outcome = screens::xtream::scan::run_health(portal, username);
-
-    if outcome.error.is_none() {
-        let _ = crate::core::session_store::save_health(portal, username, &outcome.health);
     }
 }
 

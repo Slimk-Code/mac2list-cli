@@ -21,18 +21,6 @@ const STEPS: &[(&str, &str)] = &[
     ("B1", "Expiry"),
 ];
 
-const HEALTH_STEPS: &[(&str, &str)] = &[
-    ("A1", "Handshake"),
-    ("C2", "Live categories"),
-    ("C5", "Live pages"),
-    ("C5", "Live filter"),
-    ("C4", "Resolve live"),
-    ("D1", "VOD categories"),
-    ("D4", "VOD pages"),
-    ("D4", "VOD filter"),
-    ("D3", "Resolve VOD"),
-];
-
 pub struct Outcome {
     pub error: Option<String>,
     pub health: String,
@@ -42,38 +30,20 @@ pub struct Outcome {
 }
 
 pub fn run(portal: &str, username: &str) -> Outcome {
-    run_steps(portal, username, STEPS, true)
+    run_steps(portal, username, STEPS)
 }
 
-pub fn run_health(portal: &str, username: &str) -> Outcome {
-    run_steps(portal, username, HEALTH_STEPS, false)
-}
-
-fn run_steps(
-    portal: &str,
-    username: &str,
-    plan: &[(&str, &str)],
-    with_lifetime: bool,
-) -> Outcome {
+fn run_steps(portal: &str, username: &str, plan: &[(&str, &str)]) -> Outcome {
     let mut scan = Scan::new(portal, username);
     let mut health = "-".to_string();
     let mut lifetime = "-".to_string();
     let mut speed = "-".to_string();
 
-    let header = format!(
-        "{} scan: {} - {}",
-        if with_lifetime { "Fast" } else { "Health" },
-        domain_of(portal),
-        username
-    );
+    let header = format!("Fast scan: {} - {}", domain_of(portal), username);
     let total = plan.iter().filter(|(_, name)| !is_filter(name)).count();
     let mut step_no = 0usize;
 
-    if with_lifetime {
-        draw(0);
-    } else {
-        super::provider::draw(portal, username);
-    }
+    draw(0);
     println!();
     println!();
     println!("{MARGIN}{header}");
@@ -159,21 +129,7 @@ fn run_steps(
 
     println!();
 
-    if !with_lifetime {
-        let percent = steps::health::percent(&scan);
-        scan.health = Some(percent);
-        health = format!("{percent}%");
-        println!("{MARGIN}-> [OK] health {percent}%.");
-    }
-
-    println!(
-        "{MARGIN}-> [OK] {} complete.",
-        if with_lifetime {
-            "quick scan"
-        } else {
-            "health scan"
-        }
-    );
+    println!("{MARGIN}-> [OK] quick scan complete.");
 
     Outcome {
         error: None,
