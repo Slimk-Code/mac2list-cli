@@ -2,10 +2,14 @@ pub const MARGIN: &str = "  ";
 pub const FRAME_WIDTH: usize = 65;
 pub const APP_NAME: &str = "Mac2List V1.0";
 
+/// Tallest body in the app (a full page: column header, rule, 15 rows).
+/// Every screen pads its body to this so the footer never moves.
+pub const BODY_LINES: usize = 17;
+
 mod footer;
 mod header;
 
-pub use footer::{footer, footer_back, footer_right};
+pub use footer::{footer, footer_back, footer_right, pad_body};
 pub use header::header;
 
 /// Set the console window title (title bar / taskbar tab).

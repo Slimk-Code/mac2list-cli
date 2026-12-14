@@ -31,13 +31,7 @@ pub fn draw(page: usize) -> usize {
     let end = (start + PAGE_SIZE).min(count);
     let shown = end - start;
 
-    let title = format!(
-        "{} — Page {}/{} — {} saved",
-        ui::APP_NAME,
-        page + 1,
-        pages,
-        count
-    );
+    let page_label = format!("Page {}/{}", page + 1, pages);
     let menu = if count == 0 {
         "[N] New session | [M] More".to_string()
     } else if pages > 1 {
@@ -49,7 +43,7 @@ pub fn draw(page: usize) -> usize {
     };
 
     ui::clear();
-    ui::header(&title);
+    ui::header("Sessions", &page_label);
     if sessions.is_empty() {
         sections::session_empty::render();
     } else {
@@ -69,6 +63,8 @@ pub fn draw(page: usize) -> usize {
             .collect();
         sections::session_list::render(&rows);
     }
+    let used = if sessions.is_empty() { 1 } else { 2 + shown };
+    ui::pad_body(used);
     if count == 0 || pages == 1 {
         ui::footer_right(&menu, "[Q] Quit");
     } else {

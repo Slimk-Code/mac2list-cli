@@ -1,6 +1,14 @@
 use std::io::Write;
 
-use super::{FRAME_WIDTH, MARGIN};
+use super::{BODY_LINES, FRAME_WIDTH, MARGIN};
+
+/// Fills the body up to `BODY_LINES` so the footer always sits on the same row.
+/// `used` is the number of body lines already printed below the header.
+pub fn pad_body(used: usize) {
+    for _ in used..BODY_LINES {
+        println!();
+    }
+}
 
 pub fn footer(menu: &str) {
     let rule = "-".repeat(FRAME_WIDTH);

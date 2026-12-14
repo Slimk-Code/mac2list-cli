@@ -25,12 +25,22 @@ pub fn render(kind: MediaKind, portal: &str, username: &str) {
         .unwrap_or_default();
 
     let rows = rows(kind, &data);
-    let title = format!("{} — {}", ui::APP_NAME, kind.title());
     let footer = format!("[1-{}] #", rows.len());
 
+    let section = match kind {
+        MediaKind::Live => &data.live,
+        MediaKind::Vod => &data.vod,
+        MediaKind::Series => &data.series,
+    };
+    let provider = sections::session_list::provider_label(portal, "xtream", username);
+    let left = format!("{provider} / {}", kind.title());
+    let right = format!("{} categories", fetched_count(section));
+
     ui::clear();
-    ui::header(&title);
+    ui::header(&left, &right);
     sections::media_menu::render(&rows);
+    let gaps = rows.iter().filter(|row| row.gap_before).count();
+    ui::pad_body(2 + rows.len() + gaps);
     ui::footer_back(&footer);
 }
 

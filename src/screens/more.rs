@@ -12,7 +12,7 @@ pub fn render(from_mac: bool) {
     };
 
     ui::clear();
-    ui::header(&format!("{} — More", ui::APP_NAME));
+    ui::header("More", ui::APP_NAME);
 
     let header = format!("[#] {:<35}   {}", "Action", "Status");
     println!("{MARGIN}{header}");
@@ -32,6 +32,7 @@ pub fn render(from_mac: bool) {
     println!();
     println!("{MARGIN}[3] {:<35}   {}", "Settings", "Coming soon");
 
+    ui::pad_body(9);
     ui::footer_back(menu);
 }
 

@@ -61,7 +61,7 @@ fn scrape_status(info: &Info) -> String {
 
 fn item_status(resolved: usize, total: usize, unit: &str) -> String {
     if total == 0 {
-        "Not fetched".to_string()
+        "Scrape first".to_string()
     } else {
         format!("{resolved}/{total} {unit}")
     }

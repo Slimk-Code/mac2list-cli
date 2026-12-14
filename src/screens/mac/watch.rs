@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use crate::core::session_store::{self, Data, Section};
 use crate::core::settings::{self, Settings};
+use crate::sections;
 use crate::ui::{self, FRAME_WIDTH, MARGIN};
 
 use super::PAGE_SIZE;
@@ -25,16 +26,17 @@ fn browse(portal: &str, mac: &str, kind: MediaKind, vlc: &Option<String>) {
     };
 
     if items.is_empty() {
-        empty(kind);
+        empty(portal, mac, kind);
         return;
     }
 
-    let title = title(kind);
+    let provider = sections::session_list::provider_label(portal, "mac", mac);
+    let context = format!("{provider} / {} / Watch", title(kind));
     let pages = items.len().div_ceil(PAGE_SIZE).max(1);
     let mut page = 0usize;
 
     loop {
-        draw(title, page, pages, &items, right_label(kind));
+        draw(&context, page, pages, &items, right_label(kind));
 
         let choice = read_choice();
         match choice.as_str() {
@@ -60,19 +62,14 @@ fn browse(portal: &str, mac: &str, kind: MediaKind, vlc: &Option<String>) {
     }
 }
 
-fn draw(title: &str, page: usize, pages: usize, items: &[Item], right_label: &str) {
+fn draw(left: &str, page: usize, pages: usize, items: &[Item], right_label: &str) {
     let total = items.len();
     let start = page * PAGE_SIZE;
     let end = (start + PAGE_SIZE).min(total);
     let shown = end - start;
 
     ui::clear();
-    ui::header(&format!(
-        "{title} — Page {}/{} — {} items",
-        page + 1,
-        pages,
-        total
-    ));
+    ui::header(left, &format!("Page {}/{}", page + 1, pages));
     println!("{MARGIN}{:<4} {:<48} {:<10}", "#", "Name", right_label);
     println!("{MARGIN}{}", "-".repeat(FRAME_WIDTH));
 
@@ -85,6 +82,7 @@ fn draw(title: &str, page: usize, pages: usize, items: &[Item], right_label: &st
         );
     }
 
+    ui::pad_body(2 + shown);
     let mut menu = String::new();
     if pages > 1 {
         menu.push_str("[Enter] Next page  |  ");
@@ -280,7 +278,7 @@ fn is_vlc(path: &str) -> bool {
     !path.is_empty() && Path::new(path).is_file()
 }
 
-fn empty(kind: MediaKind) {
+fn empty(portal: &str, mac: &str, kind: MediaKind) {
     let (title, message) = match kind {
         MediaKind::Live => (
             "Live Channels",
@@ -296,8 +294,9 @@ fn empty(kind: MediaKind) {
         ),
     };
 
+    let provider = sections::session_list::provider_label(portal, "mac", mac);
     ui::clear();
-    ui::header(&format!("{} — {title}", ui::APP_NAME));
+    ui::header(&format!("{provider} / {title} / Watch"), "Empty");
     println!("{MARGIN}{message}");
     let _ = std::io::stdout().flush();
     sleep(Duration::from_millis(1500));

@@ -174,7 +174,7 @@ pub fn mark_gap<T>(entries: &mut [Entry<T>]) {
 fn paint<T: Clone>(picker: &Picker, entries: &[Entry<T>], page: usize) -> Painted<T> {
     if entries.is_empty() {
         ui::clear();
-        ui::header(&format!("{} — Page 1/1 — 0 of 0 pending", picker.title));
+        ui::header(picker.title, "Page 1/1");
         println!();
         println!("{MARGIN}{}", picker.empty_message);
         let _ = std::io::stdout().flush();
@@ -226,14 +226,7 @@ fn paint<T: Clone>(picker: &Picker, entries: &[Entry<T>], page: usize) -> Painte
 
     let selectable = keys.len();
 
-    let title = format!(
-        "{} — Page {}/{} — {} of {} pending",
-        picker.title,
-        page + 1,
-        pages,
-        pending,
-        entries.len()
-    );
+    let right = format!("Page {}/{}", page + 1, pages);
 
     let footer = if pending > 0 {
         format!(
@@ -245,8 +238,9 @@ fn paint<T: Clone>(picker: &Picker, entries: &[Entry<T>], page: usize) -> Painte
     };
 
     ui::clear();
-    ui::header(&title);
+    ui::header(picker.title, &right);
     sections::picker_menu::render(&rows, picker.right_label);
+    ui::pad_body(2 + rows.len());
     ui::footer_back(&footer);
 
     Painted { page, pages, keys }

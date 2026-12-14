@@ -34,6 +34,14 @@ pub fn coming_soon(feature: &str) {
     sleep(Duration::from_millis(1500));
 }
 
+pub fn scrape_first() {
+    println!();
+    println!();
+    println!("{MARGIN}[!] Scrape first — press [1].");
+    let _ = std::io::stdout().flush();
+    sleep(Duration::from_millis(1500));
+}
+
 pub fn skipped(scraped_at: i64) {
     println!();
     println!(
@@ -51,24 +59,36 @@ pub fn run_scrape(portal: &str, username: &str) {
 
     println!();
     println!();
-    println!("{MARGIN}Executing: Scrape categories");
+    println!("{MARGIN}Scrape categories");
     println!();
 
+    let mut any = false;
     let mut bar = |label: &'static str, done: usize, total: usize| {
-        let line = if total == 0 {
-            format!("{MARGIN}-> {label}: fetching categories…")
-        } else {
-            format!("{MARGIN}-> {label}: [{done}/{total}]")
+        any = true;
+
+        let step = match label {
+            "Live" => 1,
+            "VOD" => 2,
+            _ => 3,
         };
 
-        print!("\r{:<60}", line);
+        let line = if total == 0 {
+            format!("{MARGIN}-> step {step}/3 — {label} categories: fetching…")
+        } else {
+            format!("{MARGIN}-> step {step}/3 — {label} categories: [{done}/{total}]")
+        };
+
+        print!("\r{line:<110.110}");
         let _ = std::io::stdout().flush();
     };
 
     let result = scrape::run(portal, username, &mut bar);
 
-    print!("\r{}\r", " ".repeat(80));
-    let _ = std::io::stdout().flush();
+    drop(bar);
+    if any {
+        println!();
+        println!();
+    }
 
     match result {
         Ok(report) => {
@@ -105,12 +125,14 @@ fn load_data(portal: &str, username: &str) -> Data {
 
 fn page(portal: &str, username: &str, data: &Data) {
     ui::clear();
-    ui::header(&title_of(portal, username));
+    let (left, right) = context_of(portal, username);
+    ui::header(&left, &right);
     sections::provider_menu::render(&info_of(data));
 }
 
 fn show(portal: &str, username: &str, data: &Data) {
     page(portal, username, data);
+    ui::pad_body(10);
     ui::footer_back(MENU);
 }
 
@@ -138,11 +160,11 @@ fn info_of(data: &Data) -> sections::provider_menu::Info {
     }
 }
 
-fn title_of(portal: &str, username: &str) -> String {
+fn context_of(portal: &str, username: &str) -> (String, String) {
     let provider = sections::session_list::provider_label(portal, "xtream", username);
     let health = session_store::load(portal, username)
         .map(|record| record.status.health)
         .unwrap_or_else(|| "-".to_string());
 
-    format!("{} — {} — Health: {}", ui::APP_NAME, provider, health)
+    (provider, format!("Health {health}"))
 }

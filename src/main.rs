@@ -134,17 +134,21 @@ fn main() {
                     }
                 }
                 "2" | "3" | "4" => {
-                    let kind = match choice.as_str() {
-                        "2" => screens::mac::media::MediaKind::Live,
-                        "3" => screens::mac::media::MediaKind::Vod,
-                        _ => screens::mac::media::MediaKind::Series,
-                    };
+                    if screens::mac::provider::scraped_at(portal, mac) == 0 {
+                        screens::mac::provider::scrape_first();
+                    } else {
+                        let kind = match choice.as_str() {
+                            "2" => screens::mac::media::MediaKind::Live,
+                            "3" => screens::mac::media::MediaKind::Vod,
+                            _ => screens::mac::media::MediaKind::Series,
+                        };
 
-                    next_screen = Some(Screen::MacMedia {
-                        portal: portal.clone(),
-                        mac: mac.clone(),
-                        kind,
-                    });
+                        next_screen = Some(Screen::MacMedia {
+                            portal: portal.clone(),
+                            mac: mac.clone(),
+                            kind,
+                        });
+                    }
                 }
                 "5" => {
                     screens::mac::provider::render(portal, mac);
@@ -246,17 +250,21 @@ fn main() {
                     }
                 }
                 "2" | "3" | "4" => {
-                    let kind = match choice.as_str() {
-                        "2" => screens::xtream::media::MediaKind::Live,
-                        "3" => screens::xtream::media::MediaKind::Vod,
-                        _ => screens::xtream::media::MediaKind::Series,
-                    };
+                    if screens::xtream::provider::scraped_at(portal, username) == 0 {
+                        screens::xtream::provider::scrape_first();
+                    } else {
+                        let kind = match choice.as_str() {
+                            "2" => screens::xtream::media::MediaKind::Live,
+                            "3" => screens::xtream::media::MediaKind::Vod,
+                            _ => screens::xtream::media::MediaKind::Series,
+                        };
 
-                    next_screen = Some(Screen::XtreamMedia {
-                        portal: portal.clone(),
-                        username: username.clone(),
-                        kind,
-                    });
+                        next_screen = Some(Screen::XtreamMedia {
+                            portal: portal.clone(),
+                            username: username.clone(),
+                            kind,
+                        });
+                    }
                 }
                 "5" => {
                     screens::xtream::provider::render(portal, username);
