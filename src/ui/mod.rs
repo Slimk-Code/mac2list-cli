@@ -1,6 +1,6 @@
 pub const MARGIN: &str = "  ";
 pub const FRAME_WIDTH: usize = 65;
-pub const APP_NAME: &str = "Mac2List V1.0";
+pub const APP_NAME: &str = concat!("Mac2List v", env!("CARGO_PKG_VERSION"));
 
 /// Tallest body in the app (a full page: column header, rule, 15 rows).
 /// Every screen pads its body to this so the footer never moves.
