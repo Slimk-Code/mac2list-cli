@@ -84,7 +84,6 @@ pub fn run_scrape(portal: &str, mac: &str) {
 
     let result = scrape::run(portal, mac, &mut bar);
 
-    drop(bar);
     if any {
         println!();
         println!();

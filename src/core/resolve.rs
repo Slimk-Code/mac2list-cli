@@ -63,12 +63,7 @@ pub fn run(
     Ok(summary)
 }
 
-fn resolve_one(
-    kind: Kind,
-    client: &Client,
-    data: &mut Data,
-    target: &Target,
-) -> Result<(), ()> {
+fn resolve_one(kind: Kind, client: &Client, data: &mut Data, target: &Target) -> Result<(), ()> {
     let category = section_mut(data, kind)
         .categories
         .iter_mut()

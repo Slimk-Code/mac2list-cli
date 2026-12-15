@@ -155,7 +155,7 @@ fn entries(kind: MediaKind, data: &Data) -> Vec<Entry<Target>> {
     entries
 }
 
-fn section_of<'a>(kind: MediaKind, data: &'a Data) -> &'a Section {
+fn section_of(kind: MediaKind, data: &Data) -> &Section {
     match kind {
         MediaKind::Live => &data.live,
         MediaKind::Vod => &data.vod,

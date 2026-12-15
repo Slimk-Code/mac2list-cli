@@ -1,9 +1,9 @@
 pub mod client;
 pub mod episodes;
-pub mod filters;
 pub mod fetch;
-pub mod mac_portal;
+pub mod filters;
 pub mod m3u;
+pub mod mac_portal;
 pub mod resolve;
 pub mod scrape;
 pub mod session_store;

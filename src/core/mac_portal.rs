@@ -104,12 +104,12 @@ impl MacPortal {
 
             self.store_cookies(&response);
 
-            if is_redirect(response.status()) {
-                if let Some(location) = response.header("location") {
-                    current = resolve_location(&current, location);
-                    query.clear();
-                    continue;
-                }
+            if is_redirect(response.status())
+                && let Some(location) = response.header("location")
+            {
+                current = resolve_location(&current, location);
+                query.clear();
+                continue;
             }
 
             return response.into_string().map_err(|_| "bad body".to_string());
@@ -210,9 +210,7 @@ fn same_host(left: &str, right: &str) -> bool {
 
 fn host_of(url: &str) -> &str {
     let rest = url.split_once("://").map(|(_, rest)| rest).unwrap_or(url);
-    let end = rest
-        .find(|ch| ch == '/' || ch == '?' || ch == '#')
-        .unwrap_or(rest.len());
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
     let authority = &rest[..end];
     let authority = authority
         .rsplit_once('@')
@@ -220,7 +218,9 @@ fn host_of(url: &str) -> &str {
         .unwrap_or(authority);
 
     match authority.rsplit_once(':') {
-        Some((host, port)) if !port.is_empty() && port.chars().all(|ch| ch.is_ascii_digit()) => host,
+        Some((host, port)) if !port.is_empty() && port.chars().all(|ch| ch.is_ascii_digit()) => {
+            host
+        }
         _ => authority,
     }
 }

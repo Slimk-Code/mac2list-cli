@@ -19,18 +19,12 @@ pub fn render(from_mac: bool) {
     println!("{MARGIN}{}", "-".repeat(FRAME_WIDTH));
     println!();
 
-    println!(
-        "{MARGIN}[1] {:<35}   {}",
-        "Find in all providers", "Coming soon"
-    );
-    println!(
-        "{MARGIN}[2] {:<35}   {}",
-        "Scan all providers", "Coming soon"
-    );
+    println!("{MARGIN}[1] {:<35}   Coming soon", "Find in all providers");
+    println!("{MARGIN}[2] {:<35}   Coming soon", "Scan all providers");
     println!();
     println!();
     println!();
-    println!("{MARGIN}[3] {:<35}   {}", "Settings", "Coming soon");
+    println!("{MARGIN}[3] {:<35}   Coming soon", "Settings");
 
     ui::pad_body(9);
     ui::footer_back(menu);

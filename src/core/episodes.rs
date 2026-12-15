@@ -156,10 +156,9 @@ fn resolve_job(client: &Client, data: &mut Data, job: &Job) -> Result<(), ()> {
     let payload = client.fetch_json_pairs(&params).map_err(|_| ())?;
     let url = extract_cmd(&payload).ok_or(())?;
 
-    season.resolved.insert(
-        format!("resolved_ep_{}", job.episode),
-        strip_ffmpeg(&url),
-    );
+    season
+        .resolved
+        .insert(format!("resolved_ep_{}", job.episode), strip_ffmpeg(&url));
     Ok(())
 }
 

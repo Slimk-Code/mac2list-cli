@@ -146,7 +146,11 @@ impl Section {
         self.categories
             .iter()
             .flat_map(|category| category.items.iter())
-            .filter(|item| item.seasons.iter().any(|season| !season.resolved.is_empty()))
+            .filter(|item| {
+                item.seasons
+                    .iter()
+                    .any(|season| !season.resolved.is_empty())
+            })
             .count()
     }
 }
@@ -155,16 +159,16 @@ impl Season {
     /// Season number, derived from `season_id` ("34369:1"), then `name`
     /// ("Season 1"), then the position in the list.
     pub fn number(&self, index: usize) -> u32 {
-        if let Some((_, number)) = self.season_id.rsplit_once(':') {
-            if let Ok(number) = number.trim().parse::<u32>() {
-                return number;
-            }
+        if let Some((_, number)) = self.season_id.rsplit_once(':')
+            && let Ok(number) = number.trim().parse::<u32>()
+        {
+            return number;
         }
 
-        if let Some(rest) = self.name.trim().strip_prefix("Season ") {
-            if let Ok(number) = rest.trim().parse::<u32>() {
-                return number;
-            }
+        if let Some(rest) = self.name.trim().strip_prefix("Season ")
+            && let Ok(number) = rest.trim().parse::<u32>()
+        {
+            return number;
         }
 
         (index + 1) as u32
@@ -265,25 +269,25 @@ pub fn save(record: &SessionRecord) -> io::Result<PathBuf> {
     Ok(path)
 }
 
-pub fn save_status(
-    portal: &str,
-    mac: &str,
-    scraped: &str,
-    error: &str,
-    error_type: &str,
-    health: &str,
-    lifetime: &str,
-    speed: &str,
-    expiry: &str,
-) -> io::Result<PathBuf> {
+pub struct StatusUpdate<'a> {
+    pub scraped: &'a str,
+    pub error: &'a str,
+    pub error_type: &'a str,
+    pub health: &'a str,
+    pub lifetime: &'a str,
+    pub speed: &'a str,
+    pub expiry: &'a str,
+}
+
+pub fn save_status(portal: &str, mac: &str, update: StatusUpdate<'_>) -> io::Result<PathBuf> {
     let mut record = load(portal, mac).unwrap_or_else(|| SessionRecord::new(portal, mac));
-    record.status.scraped = scraped.to_string();
-    record.status.error = error.to_string();
-    record.status.error_type = error_type.to_string();
-    record.status.health = health.to_string();
-    record.status.lifetime = lifetime.to_string();
-    record.status.speed = speed.to_string();
-    record.status.expiry = expiry.to_string();
+    record.status.scraped = update.scraped.to_string();
+    record.status.error = update.error.to_string();
+    record.status.error_type = update.error_type.to_string();
+    record.status.health = update.health.to_string();
+    record.status.lifetime = update.lifetime.to_string();
+    record.status.speed = update.speed.to_string();
+    record.status.expiry = update.expiry.to_string();
 
     save(&record)
 }
@@ -395,10 +399,9 @@ fn speed_bps(speed: &str) -> Option<f64> {
         (number, 1_000_000.0)
     } else if let Some(number) = speed.strip_suffix("Kbps") {
         (number, 1_000.0)
-    } else if let Some(number) = speed.strip_suffix("bps") {
-        (number, 1.0)
     } else {
-        return None;
+        let number = speed.strip_suffix("bps")?;
+        (number, 1.0)
     };
 
     number

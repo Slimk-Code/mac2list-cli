@@ -41,10 +41,7 @@ pub fn render(info: &Info) {
     );
     println!();
 
-    println!(
-        "{MARGIN}[5] {:<35}   {}",
-        "Download", "Coming soon"
-    );
+    println!("{MARGIN}[5] {:<35}   Coming soon", "Download");
     println!(
         "{MARGIN}[6] {:<35}   {} ch, {} movies, {} series",
         "Export to m3u", info.live_resolved, info.vod_resolved, info.series_resolved

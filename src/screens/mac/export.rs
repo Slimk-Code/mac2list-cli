@@ -27,8 +27,7 @@ pub fn run(portal: &str, mac: &str) {
 }
 
 fn generate(portal: &str, mac: &str) -> Result<Output, String> {
-    let record =
-        session_store::load(portal, mac).ok_or_else(|| "session not found".to_string())?;
+    let record = session_store::load(portal, mac).ok_or_else(|| "session not found".to_string())?;
     let output = m3u::generate(&record).map_err(|error| error.to_string())?;
 
     let _ = session_store::mark_exported(portal, mac, scrape::now_unix());

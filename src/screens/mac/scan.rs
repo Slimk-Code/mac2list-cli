@@ -144,11 +144,7 @@ type PagesStep = fn(&mut Scan, &mut dyn FnMut(usize, usize)) -> Result<String, s
 type ResolveStep =
     fn(&mut Scan, &mut dyn FnMut(usize, usize, usize, usize)) -> Result<String, steps::StepError>;
 
-fn run_fetch(
-    scan: &mut Scan,
-    prefix: &str,
-    step: PagesStep,
-) -> Result<String, steps::StepError> {
+fn run_fetch(scan: &mut Scan, prefix: &str, step: PagesStep) -> Result<String, steps::StepError> {
     let mut last: Option<Instant> = None;
     let mut bar = |done: usize, total: usize| {
         let now = Instant::now();

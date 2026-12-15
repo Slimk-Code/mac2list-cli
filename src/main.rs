@@ -20,15 +20,23 @@ fn use_utf8_console() {}
 
 enum Screen {
     Mac,
-    MacProvider { portal: String, mac: String },
+    MacProvider {
+        portal: String,
+        mac: String,
+    },
     MacMedia {
         portal: String,
         mac: String,
         kind: screens::mac::media::MediaKind,
     },
-    More { from_mac: bool },
+    More {
+        from_mac: bool,
+    },
     Xtream,
-    XtreamProvider { portal: String, username: String },
+    XtreamProvider {
+        portal: String,
+        username: String,
+    },
     XtreamMedia {
         portal: String,
         username: String,
@@ -106,7 +114,11 @@ fn main() {
                 }
                 "B" => {
                     list_page = 0;
-                    next_screen = Some(if *from_mac { Screen::Mac } else { Screen::Xtream })
+                    next_screen = Some(if *from_mac {
+                        Screen::Mac
+                    } else {
+                        Screen::Xtream
+                    })
                 }
                 _ => {}
             },
@@ -182,20 +194,18 @@ fn main() {
                     }
                 },
                 "3" => match *kind {
-                    screens::mac::media::MediaKind::Live
-                    | screens::mac::media::MediaKind::Vod => {
+                    screens::mac::media::MediaKind::Live | screens::mac::media::MediaKind::Vod => {
                         screens::mac::watch::run(*kind, portal, mac)
                     }
                     screens::mac::media::MediaKind::Series => {
                         screens::mac::episodes::resolve(portal, mac)
                     }
                 },
-                "4" => match *kind {
-                    screens::mac::media::MediaKind::Series => {
+                "4" => {
+                    if let screens::mac::media::MediaKind::Series = *kind {
                         screens::mac::watch::run(*kind, portal, mac)
                     }
-                    _ => {}
-                },
+                }
                 "B" => {
                     next_screen = Some(Screen::MacProvider {
                         portal: portal.clone(),
@@ -207,8 +217,7 @@ fn main() {
             Screen::Xtream => match choice.as_str() {
                 "" => list_page = screens::xtream::next_page(list_page),
                 "N" => {
-                    if let Some((portal, username, password)) =
-                        screens::xtream::new_session::run()
+                    if let Some((portal, username, password)) = screens::xtream::new_session::run()
                     {
                         let record = crate::core::session_store::SessionRecord::new_xtream(
                             &portal, &username, &password,
@@ -317,12 +326,11 @@ fn main() {
                         screens::xtream::episodes::resolve(portal, username)
                     }
                 },
-                "4" => match *kind {
-                    screens::xtream::media::MediaKind::Series => {
+                "4" => {
+                    if let screens::xtream::media::MediaKind::Series = *kind {
                         screens::xtream::watch::run(*kind, portal, username)
                     }
-                    _ => {}
-                },
+                }
                 _ => {}
             },
         }
@@ -376,52 +384,50 @@ fn run_scan(portal: &str, mac: &str) {
             let _ = crate::core::session_store::save_status(
                 portal,
                 mac,
-                "Yes",
-                "No",
-                "-",
-                &outcome.health,
-                &outcome.lifetime,
-                &outcome.speed,
-                &outcome.expiry,
+                crate::core::session_store::StatusUpdate {
+                    scraped: "Yes",
+                    error: "No",
+                    error_type: "-",
+                    health: &outcome.health,
+                    lifetime: &outcome.lifetime,
+                    speed: &outcome.speed,
+                    expiry: &outcome.expiry,
+                },
             );
         }
         Some(error_type) => {
             let _ = crate::core::session_store::save_status(
                 portal,
                 mac,
-                "Yes",
-                "Yes",
-                error_type,
-                &outcome.health,
-                "-",
-                "-",
-                "-",
+                crate::core::session_store::StatusUpdate {
+                    scraped: "Yes",
+                    error: "Yes",
+                    error_type,
+                    health: &outcome.health,
+                    lifetime: "-",
+                    speed: "-",
+                    expiry: "-",
+                },
             );
         }
     }
 }
 
 fn choice_screen(portal: String, mac: String, page: usize, reason: &str) -> Screen {
-    loop {
-        screens::mac::draw(page);
-        screens::mac::prompt_choice(reason);
+    screens::mac::draw(page);
+    screens::mac::prompt_choice(reason);
 
-        let mut input = String::new();
-        if std::io::stdin().read_line(&mut input).unwrap_or(0) == 0 {
-            break;
-        }
+    let mut input = String::new();
+    std::io::stdin().read_line(&mut input).unwrap();
 
-        match input.trim().to_uppercase().as_str() {
-            "D" => {
-                let _ = crate::core::session_store::delete(&portal, &mac);
-                break;
-            }
-            "R" => {
-                run_scan(&portal, &mac);
-                break;
-            }
-            _ => break,
+    match input.trim().to_uppercase().as_str() {
+        "D" => {
+            let _ = crate::core::session_store::delete(&portal, &mac);
         }
+        "R" => {
+            run_scan(&portal, &mac);
+        }
+        _ => {}
     }
 
     Screen::Mac
@@ -479,52 +485,50 @@ fn run_xtream_scan(portal: &str, username: &str) {
             let _ = crate::core::session_store::save_status(
                 portal,
                 username,
-                "Yes",
-                "No",
-                "-",
-                &outcome.health,
-                &outcome.lifetime,
-                &outcome.speed,
-                &outcome.expiry,
+                crate::core::session_store::StatusUpdate {
+                    scraped: "Yes",
+                    error: "No",
+                    error_type: "-",
+                    health: &outcome.health,
+                    lifetime: &outcome.lifetime,
+                    speed: &outcome.speed,
+                    expiry: &outcome.expiry,
+                },
             );
         }
         Some(error_type) => {
             let _ = crate::core::session_store::save_status(
                 portal,
                 username,
-                "Yes",
-                "Yes",
-                error_type,
-                &outcome.health,
-                "-",
-                "-",
-                "-",
+                crate::core::session_store::StatusUpdate {
+                    scraped: "Yes",
+                    error: "Yes",
+                    error_type,
+                    health: &outcome.health,
+                    lifetime: "-",
+                    speed: "-",
+                    expiry: "-",
+                },
             );
         }
     }
 }
 
 fn xtream_choice_screen(portal: String, username: String, page: usize, reason: &str) -> Screen {
-    loop {
-        screens::xtream::draw(page);
-        screens::xtream::prompt_choice(reason);
+    screens::xtream::draw(page);
+    screens::xtream::prompt_choice(reason);
 
-        let mut input = String::new();
-        if std::io::stdin().read_line(&mut input).unwrap_or(0) == 0 {
-            break;
-        }
+    let mut input = String::new();
+    std::io::stdin().read_line(&mut input).unwrap();
 
-        match input.trim().to_uppercase().as_str() {
-            "D" => {
-                let _ = crate::core::session_store::delete(&portal, &username);
-                break;
-            }
-            "R" => {
-                run_xtream_scan(&portal, &username);
-                break;
-            }
-            _ => break,
+    match input.trim().to_uppercase().as_str() {
+        "D" => {
+            let _ = crate::core::session_store::delete(&portal, &username);
         }
+        "R" => {
+            run_xtream_scan(&portal, &username);
+        }
+        _ => {}
     }
 
     Screen::Xtream

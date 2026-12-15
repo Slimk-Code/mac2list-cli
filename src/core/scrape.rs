@@ -124,10 +124,10 @@ fn fetch_section(
 
     let mut grand_total = 0usize;
 
-    if let Some(wildcard) = categories.iter().find(|category| category.id == "*") {
-        if let Some(total) = probe(client, &kind, &wildcard.id) {
-            grand_total = total;
-        }
+    if let Some(wildcard) = categories.iter().find(|category| category.id == "*")
+        && let Some(total) = probe(client, &kind, &wildcard.id)
+    {
+        grand_total = total;
     }
 
     let mut done = 0usize;
@@ -172,10 +172,10 @@ fn total_items(payload: &Value) -> Option<usize> {
             .map(|number| number as usize)
             .or_else(|| value.as_str().and_then(|text| text.trim().parse().ok()));
 
-        if let Some(total) = parsed {
-            if total > 0 {
-                return Some(total);
-            }
+        if let Some(total) = parsed
+            && total > 0
+        {
+            return Some(total);
         }
     }
 

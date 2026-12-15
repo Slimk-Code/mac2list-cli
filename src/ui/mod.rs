@@ -46,7 +46,9 @@ pub fn set_window_title(title: &str) {
 pub fn clear() {
     #[cfg(windows)]
     {
-        let _ = std::process::Command::new("cmd").args(["/C", "cls"]).status();
+        let _ = std::process::Command::new("cmd")
+            .args(["/C", "cls"])
+            .status();
     }
     #[cfg(not(windows))]
     {

@@ -126,7 +126,7 @@ fn measure(agent: &ureq::Agent, url: &str) -> Sample {
                 lifetime: start.elapsed().as_secs_f64(),
                 bytes: 0,
                 capped: false,
-            }
+            };
         }
     };
 

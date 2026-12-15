@@ -35,9 +35,7 @@ pub fn draw(page: usize) -> usize {
     let menu = if count == 0 {
         "[N] New session | [M] More".to_string()
     } else if pages > 1 {
-        format!(
-            "[Enter] Next page | [1-{shown}] # | [N] New session | [M] More | [Q] Quit"
-        )
+        format!("[Enter] Next page | [1-{shown}] # | [N] New session | [M] More | [Q] Quit")
     } else {
         format!("[1-{shown}] # | [N] New session | [M] More")
     };
@@ -81,11 +79,7 @@ pub fn next_page(page: usize) -> usize {
         .unwrap_or(0);
     let pages = count.div_ceil(PAGE_SIZE).max(1);
 
-    if pages <= 1 {
-        0
-    } else {
-        (page + 1) % pages
-    }
+    if pages <= 1 { 0 } else { (page + 1) % pages }
 }
 
 pub fn prompt_choice(reason: &str) {

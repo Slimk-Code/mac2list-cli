@@ -51,7 +51,11 @@ fn rows(kind: MediaKind, data: &Data) -> Vec<sections::media_menu::Row> {
             vec![
                 row(
                     "Channels by genre (all pages)",
-                    format!("{}/{} categories", fetched_count(&data.live), category_count(&data.live)),
+                    format!(
+                        "{}/{} categories",
+                        fetched_count(&data.live),
+                        category_count(&data.live)
+                    ),
                 ),
                 row(
                     "Resolve live stream URL",

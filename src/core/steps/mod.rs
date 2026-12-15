@@ -13,7 +13,6 @@ pub struct Scan {
     pub portal: Client,
     pub live_categories: Vec<Category>,
     pub live_pages: Vec<LivePage>,
-    #[allow(dead_code)]
     pub live_channels: Vec<LiveChannel>,
     pub vod_categories: Vec<Category>,
     pub vod_pages: Vec<VodPage>,
@@ -29,7 +28,6 @@ pub struct Scan {
 
 pub struct Category {
     pub id: String,
-    #[allow(dead_code)]
     pub title: String,
 }
 

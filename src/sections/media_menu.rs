@@ -15,11 +15,6 @@ pub fn render(rows: &[Row]) {
         if row.gap_before {
             println!();
         }
-        println!(
-            "{MARGIN}[{}] {:<45} {}",
-            index + 1,
-            row.title,
-            row.status
-        );
+        println!("{MARGIN}[{}] {:<45} {}", index + 1, row.title, row.status);
     }
 }

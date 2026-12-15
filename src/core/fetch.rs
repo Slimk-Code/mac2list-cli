@@ -155,12 +155,11 @@ fn fetch_category(kind: Kind, client: &Client, id: &str) -> Result<Page, String>
 
 fn fetch_page(kind: Kind, client: &Client, id: &str, number: usize) -> Option<Vec<Channel>> {
     for attempt in 0..ATTEMPTS {
-        if let Ok(payload) = client.fetch_json(&kind.query(id, number)) {
-            if let Some(page) = parse_page(&payload) {
-                if !page.items.is_empty() {
-                    return Some(page.items);
-                }
-            }
+        if let Ok(payload) = client.fetch_json(&kind.query(id, number))
+            && let Some(page) = parse_page(&payload)
+            && !page.items.is_empty()
+        {
+            return Some(page.items);
         }
 
         if attempt + 1 < ATTEMPTS {
@@ -224,9 +223,9 @@ fn bucket_mut(category: &mut session_store::Category, kind: Kind) -> &mut Vec<Ch
 impl Kind {
     fn query(&self, id: &str, page: usize) -> String {
         match self {
-            Kind::Live => format!(
-                "type=itv&action=get_ordered_list&genre={id}&p={page}&JsHttpRequest=1-xml"
-            ),
+            Kind::Live => {
+                format!("type=itv&action=get_ordered_list&genre={id}&p={page}&JsHttpRequest=1-xml")
+            }
             Kind::Vod => format!(
                 "type=vod&action=get_ordered_list&category={id}&fav=0&sortby=added&hd=0&p={page}&JsHttpRequest=1-xml"
             ),

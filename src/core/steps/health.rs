@@ -19,11 +19,7 @@ pub(crate) fn percent(scan: &Scan) -> usize {
         let checked = scan.live_checked + scan.vod_checked;
         let alive = scan.live_alive + scan.vod_alive;
 
-        if checked > 0 {
-            alive * 100 / checked
-        } else {
-            0
-        }
+        (alive * 100).checked_div(checked).unwrap_or(0)
     }
 }
 

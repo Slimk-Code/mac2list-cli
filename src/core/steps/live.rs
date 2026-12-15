@@ -1,8 +1,8 @@
 use crate::core::filters;
 
 use super::{
-    categories_of, extract_cmd, health, page_items, strip_ffmpeg, Channel, LiveChannel, LivePage,
-    Scan, StepError, MAX_CATEGORIES,
+    Channel, LiveChannel, LivePage, MAX_CATEGORIES, Scan, StepError, categories_of, extract_cmd,
+    health, page_items, strip_ffmpeg,
 };
 
 const MAX_CHANNELS: usize = 20;
@@ -23,10 +23,7 @@ pub fn categories(scan: &mut Scan) -> Result<String, StepError> {
     Ok(format!("[OK] {count} live categories."))
 }
 
-pub fn pages(
-    scan: &mut Scan,
-    progress: &mut dyn FnMut(usize, usize),
-) -> Result<String, StepError> {
+pub fn pages(scan: &mut Scan, progress: &mut dyn FnMut(usize, usize)) -> Result<String, StepError> {
     let total = scan.live_categories.len();
     if total == 0 {
         scan.live_pages = Vec::new();

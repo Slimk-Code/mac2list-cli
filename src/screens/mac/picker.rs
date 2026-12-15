@@ -164,10 +164,10 @@ fn category_entries(kind: MediaKind, data: &Data) -> Vec<Entry<String>> {
 /// Put one empty row between the pending/failed block and the first fetched
 /// entry. The gap takes one of the 15 row slots on the page where it lands.
 pub fn mark_gap<T>(entries: &mut [Entry<T>]) {
-    if let Some(position) = entries.iter().position(|entry| entry.status == "[x]") {
-        if position > 0 {
-            entries[position].gap_before = true;
-        }
+    if let Some(position) = entries.iter().position(|entry| entry.status == "[x]")
+        && position > 0
+    {
+        entries[position].gap_before = true;
     }
 }
 
@@ -246,7 +246,7 @@ fn paint<T: Clone>(picker: &Picker, entries: &[Entry<T>], page: usize) -> Painte
     Painted { page, pages, keys }
 }
 
-fn section_of<'a>(kind: MediaKind, data: &'a Data) -> &'a Section {
+fn section_of(kind: MediaKind, data: &Data) -> &Section {
     match kind {
         MediaKind::Live => &data.live,
         MediaKind::Vod => &data.vod,
@@ -261,7 +261,11 @@ fn ordered(section: &Section) -> Vec<&Category> {
     let mut pending = Vec::new();
     let mut fetched = Vec::new();
 
-    for category in section.categories.iter().filter(|category| category.id != "*") {
+    for category in section
+        .categories
+        .iter()
+        .filter(|category| category.id != "*")
+    {
         if category.failed {
             failed.push(category);
         } else if category.fetched {

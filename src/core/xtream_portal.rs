@@ -97,7 +97,7 @@ impl XtreamPortal {
             .get(&url)
             .set("User-Agent", USER_AGENT)
             .set("Accept", "application/json")
-            .query_pairs(params.into_iter())
+            .query_pairs(params)
             .call();
 
         match response {
@@ -293,10 +293,10 @@ impl XtreamPortal {
 
                 let mut numbers = Vec::new();
                 for episode in list {
-                    if let Some(number) = episode.get("episode_num").and_then(episode_number) {
-                        if number > 0 {
-                            numbers.push(number);
-                        }
+                    if let Some(number) = episode.get("episode_num").and_then(episode_number)
+                        && number > 0
+                    {
+                        numbers.push(number);
                     }
                 }
 
@@ -328,10 +328,10 @@ impl XtreamPortal {
             return Ok(json!({ "js": cmd }));
         }
 
-        if !series.is_empty() {
-            if let Some(url) = self.episode_url(cmd, season, series) {
-                return Ok(json!({ "js": url }));
-            }
+        if !series.is_empty()
+            && let Some(url) = self.episode_url(cmd, season, series)
+        {
+            return Ok(json!({ "js": url }));
         }
 
         Err("no cmd".to_string())
@@ -379,7 +379,8 @@ impl XtreamPortal {
         let index = wanted.saturating_sub(1) as usize;
         let flat: Vec<&Value> = lists.iter().flat_map(|list| list.iter()).collect();
 
-        flat.get(index).and_then(|episode| self.episode_from(episode))
+        flat.get(index)
+            .and_then(|episode| self.episode_from(episode))
     }
 
     fn episode_from(&self, episode: &Value) -> Option<String> {
@@ -465,8 +466,8 @@ fn parse_json(body: &str) -> Option<Value> {
         return Some(value);
     }
 
-    let start = body.find(|ch| ch == '{' || ch == '[')?;
-    let end = body.rfind(|ch| ch == '}' || ch == ']')?;
+    let start = body.find(['{', '['])?;
+    let end = body.rfind(['}', ']'])?;
     if end <= start {
         return None;
     }

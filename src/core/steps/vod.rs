@@ -1,8 +1,8 @@
 use crate::core::filters;
 
 use super::{
-    categories_of, extract_cmd, health, page_items, strip_ffmpeg, Movie, Scan, StepError, VodMovie,
-    VodPage, MAX_CATEGORIES,
+    MAX_CATEGORIES, Movie, Scan, StepError, VodMovie, VodPage, categories_of, extract_cmd, health,
+    page_items, strip_ffmpeg,
 };
 
 const MAX_MOVIES: usize = 20;
@@ -23,10 +23,7 @@ pub fn categories(scan: &mut Scan) -> Result<String, StepError> {
     Ok(format!("[OK] {count} VOD categories."))
 }
 
-pub fn pages(
-    scan: &mut Scan,
-    progress: &mut dyn FnMut(usize, usize),
-) -> Result<String, StepError> {
+pub fn pages(scan: &mut Scan, progress: &mut dyn FnMut(usize, usize)) -> Result<String, StepError> {
     let total = scan.vod_categories.len();
     if total == 0 {
         scan.vod_pages = Vec::new();
@@ -111,10 +108,7 @@ pub fn filter(scan: &mut Scan) -> Result<String, StepError> {
     let count = kept.len();
     scan.vod_movies = kept
         .into_iter()
-        .map(|(category_id, movie)| VodMovie {
-            category_id,
-            movie,
-        })
+        .map(|(category_id, movie)| VodMovie { category_id, movie })
         .collect();
 
     Ok(format!("[OK] {count} VOD movies."))
