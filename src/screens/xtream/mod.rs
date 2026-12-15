@@ -7,7 +7,6 @@ pub mod picker;
 pub mod provider;
 pub mod resolve;
 pub mod scan;
-pub mod watch;
 
 use std::io::Write;
 

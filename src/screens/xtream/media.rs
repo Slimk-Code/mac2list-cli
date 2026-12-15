@@ -2,22 +2,7 @@ use crate::core::session_store::{self, Data, Section};
 use crate::sections;
 use crate::ui;
 
-#[derive(Clone, Copy)]
-pub enum MediaKind {
-    Live,
-    Vod,
-    Series,
-}
-
-impl MediaKind {
-    fn title(&self) -> &'static str {
-        match self {
-            MediaKind::Live => "Live Channels",
-            MediaKind::Vod => "VOD Movies",
-            MediaKind::Series => "Series",
-        }
-    }
-}
+pub use crate::screens::media_kind::MediaKind;
 
 pub fn render(kind: MediaKind, portal: &str, username: &str) {
     let data = session_store::load(portal, username)

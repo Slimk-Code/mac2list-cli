@@ -221,7 +221,7 @@ fn main() {
                 },
                 "3" => match *kind {
                     screens::mac::media::MediaKind::Live | screens::mac::media::MediaKind::Vod => {
-                        screens::mac::watch::run(*kind, portal, mac)
+                        screens::watch::run(*kind, portal, mac, screens::watch::Provider::Mac)
                     }
                     screens::mac::media::MediaKind::Series => {
                         screens::mac::episodes::resolve(portal, mac)
@@ -229,7 +229,7 @@ fn main() {
                 },
                 "4" => {
                     if let screens::mac::media::MediaKind::Series = *kind {
-                        screens::mac::watch::run(*kind, portal, mac)
+                        screens::watch::run(*kind, portal, mac, screens::watch::Provider::Mac)
                     }
                 }
                 "B" => {
@@ -345,16 +345,24 @@ fn main() {
                 },
                 "3" => match *kind {
                     screens::xtream::media::MediaKind::Live
-                    | screens::xtream::media::MediaKind::Vod => {
-                        screens::xtream::watch::run(*kind, portal, username)
-                    }
+                    | screens::xtream::media::MediaKind::Vod => screens::watch::run(
+                        *kind,
+                        portal,
+                        username,
+                        screens::watch::Provider::Xtream,
+                    ),
                     screens::xtream::media::MediaKind::Series => {
                         screens::xtream::episodes::resolve(portal, username)
                     }
                 },
                 "4" => {
                     if let screens::xtream::media::MediaKind::Series = *kind {
-                        screens::xtream::watch::run(*kind, portal, username)
+                        screens::watch::run(
+                            *kind,
+                            portal,
+                            username,
+                            screens::watch::Provider::Xtream,
+                        )
                     }
                 }
                 _ => {}

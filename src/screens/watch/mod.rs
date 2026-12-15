@@ -6,19 +6,36 @@ use std::time::Duration;
 
 use crate::core::session_store::{self, Data, Section};
 use crate::core::settings::{self, Settings};
+use crate::screens::media_kind::MediaKind;
 use crate::sections;
 use crate::ui::{self, FRAME_WIDTH, MARGIN};
 
-use super::PAGE_SIZE;
-use super::media::MediaKind;
+mod player;
 
-pub fn run(kind: MediaKind, portal: &str, username: &str) {
-    let vlc = vlc_path();
-    browse(portal, username, kind, &vlc);
+const PAGE_SIZE: usize = 15;
+
+#[derive(Clone, Copy)]
+pub enum Provider {
+    Mac,
+    Xtream,
 }
 
-fn browse(portal: &str, username: &str, kind: MediaKind, vlc: &Option<String>) {
-    let data = load_data(portal, username);
+impl Provider {
+    fn kind(self) -> &'static str {
+        match self {
+            Provider::Mac => "mac",
+            Provider::Xtream => "xtream",
+        }
+    }
+}
+
+pub fn run(kind: MediaKind, portal: &str, account: &str, provider: Provider) {
+    let vlc = vlc_path();
+    browse(portal, account, kind, provider, &vlc);
+}
+
+fn browse(portal: &str, account: &str, kind: MediaKind, provider: Provider, vlc: &Option<String>) {
+    let data = load_data(portal, account);
     let items = match kind {
         MediaKind::Live => live_items(&data.live),
         MediaKind::Vod => movie_items(&data.vod),
@@ -26,12 +43,12 @@ fn browse(portal: &str, username: &str, kind: MediaKind, vlc: &Option<String>) {
     };
 
     if items.is_empty() {
-        empty(portal, username, kind);
+        empty(portal, account, kind, provider);
         return;
     }
 
-    let provider = sections::session_list::provider_label(portal, "xtream", username);
-    let context = format!("{provider} / {} / Watch", title(kind));
+    let provider = sections::session_list::provider_label(portal, provider.kind(), account);
+    let context = format!("{provider} / {} / Watch", kind.title());
     let pages = items.len().div_ceil(PAGE_SIZE).max(1);
     let mut page = 0usize;
 
@@ -55,7 +72,7 @@ fn browse(portal: &str, username: &str, kind: MediaKind, vlc: &Option<String>) {
                     continue;
                 }
 
-                play(vlc, &items[start + number - 1]);
+                play(vlc, &items[start + number - 1], kind);
                 sleep(Duration::from_millis(800));
             }
         }
@@ -174,7 +191,7 @@ fn series_items(section: &Section) -> Vec<Item> {
     items
 }
 
-fn play(vlc: &Option<String>, item: &Item) {
+fn play(vlc: &Option<String>, item: &Item, kind: MediaKind) {
     let Some(vlc) = vlc else {
         println!();
         println!("{MARGIN}[i] VLC not configured — playback disabled.");
@@ -183,6 +200,11 @@ fn play(vlc: &Option<String>, item: &Item) {
     };
 
     if item.urls.is_empty() {
+        return;
+    }
+
+    if matches!(kind, MediaKind::Vod) && item.urls.len() == 1 {
+        player::play(vlc, &item.urls[0].1);
         return;
     }
 
@@ -278,36 +300,19 @@ fn is_vlc(path: &str) -> bool {
     !path.is_empty() && Path::new(path).is_file()
 }
 
-fn empty(portal: &str, username: &str, kind: MediaKind) {
-    let (title, message) = match kind {
-        MediaKind::Live => (
-            "Live Channels",
-            "No channels available. Fetch channels first (Scrape → Live).",
-        ),
-        MediaKind::Vod => (
-            "VOD Movies",
-            "No movies available. Fetch movies first (Scrape → VOD).",
-        ),
-        MediaKind::Series => (
-            "Series",
-            "No series available. Fetch series first (Scrape → Series).",
-        ),
+fn empty(portal: &str, account: &str, kind: MediaKind, provider: Provider) {
+    let message = match kind {
+        MediaKind::Live => "No channels available. Fetch channels first (Scrape → Live).",
+        MediaKind::Vod => "No movies available. Fetch movies first (Scrape → VOD).",
+        MediaKind::Series => "No series available. Fetch series first (Scrape → Series).",
     };
 
-    let provider = sections::session_list::provider_label(portal, "xtream", username);
+    let label = sections::session_list::provider_label(portal, provider.kind(), account);
     ui::clear();
-    ui::header(&format!("{provider} / {title} / Watch"), "Empty");
+    ui::header(&format!("{label} / {} / Watch", kind.title()), "Empty");
     println!("{MARGIN}{message}");
     let _ = std::io::stdout().flush();
     sleep(Duration::from_millis(1500));
-}
-
-fn title(kind: MediaKind) -> &'static str {
-    match kind {
-        MediaKind::Live => "Live Channels",
-        MediaKind::Vod => "VOD Movies",
-        MediaKind::Series => "Series",
-    }
 }
 
 fn right_label(kind: MediaKind) -> &'static str {
@@ -317,8 +322,8 @@ fn right_label(kind: MediaKind) -> &'static str {
     }
 }
 
-fn load_data(portal: &str, username: &str) -> Data {
-    session_store::load(portal, username)
+fn load_data(portal: &str, account: &str) -> Data {
+    session_store::load(portal, account)
         .map(|record| record.data)
         .unwrap_or_default()
 }
