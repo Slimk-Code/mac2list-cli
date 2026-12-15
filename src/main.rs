@@ -31,6 +31,7 @@ enum Screen {
     },
     More {
         from_mac: bool,
+        page: screens::more::Page,
     },
     Xtream,
     XtreamProvider {
@@ -55,7 +56,7 @@ fn main() {
             Screen::Mac => {
                 list_page = screens::mac::render(list_page);
             }
-            Screen::More { from_mac } => screens::more::render(*from_mac),
+            Screen::More { from_mac, page } => screens::more::render(*from_mac, *page),
             Screen::MacProvider { portal, mac } => screens::mac::provider::render(portal, mac),
             Screen::MacMedia { portal, mac, kind } => {
                 screens::mac::media::render(*kind, portal, mac)
@@ -96,31 +97,56 @@ fn main() {
                         }
                     }
                 }
-                "M" => next_screen = Some(Screen::More { from_mac: true }),
+                "M" => next_screen = Some(open_more(true, screens::more::Page::Hub)),
                 "Q" => break,
                 other => next_screen = open_session(other, &mut list_page),
             },
-            Screen::More { from_mac } => match choice.as_str() {
-                "1" => screens::more::coming_soon("Find in all providers"),
-                "2" => screens::more::coming_soon("Scan all providers"),
-                "3" => screens::more::coming_soon("Settings"),
-                "X" if *from_mac => {
-                    list_page = 0;
-                    next_screen = Some(Screen::Xtream);
+            Screen::More { from_mac, page } => match page {
+                screens::more::Page::Hub => match choice.as_str() {
+                    "1" => next_screen = Some(open_more(*from_mac, screens::more::Page::Search)),
+                    "2" => next_screen = Some(open_more(*from_mac, screens::more::Page::Refresh)),
+                    "3" => next_screen = Some(open_more(*from_mac, screens::more::Page::Settings)),
+                    "4" => next_screen = Some(open_more(*from_mac, screens::more::Page::About)),
+                    "X" if *from_mac => {
+                        list_page = 0;
+                        next_screen = Some(Screen::Xtream);
+                    }
+                    "M" if !*from_mac => {
+                        list_page = 0;
+                        next_screen = Some(Screen::Mac);
+                    }
+                    "B" => {
+                        list_page = 0;
+                        next_screen = Some(if *from_mac {
+                            Screen::Mac
+                        } else {
+                            Screen::Xtream
+                        });
+                    }
+                    _ => {}
+                },
+                screens::more::Page::Search => match choice.as_str() {
+                    "" => screens::more::notice("Search categories"),
+                    "B" => next_screen = Some(open_more(*from_mac, screens::more::Page::Hub)),
+                    _ => {}
+                },
+                screens::more::Page::Refresh => match choice.as_str() {
+                    "S" => screens::more::notice("Refresh providers"),
+                    "B" => next_screen = Some(open_more(*from_mac, screens::more::Page::Hub)),
+                    _ => {}
+                },
+                screens::more::Page::Settings => match choice.as_str() {
+                    "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "D" => {
+                        screens::more::notice("Settings")
+                    }
+                    "B" => next_screen = Some(open_more(*from_mac, screens::more::Page::Hub)),
+                    _ => {}
+                },
+                screens::more::Page::About => {
+                    if choice.as_str() == "B" {
+                        next_screen = Some(open_more(*from_mac, screens::more::Page::Hub));
+                    }
                 }
-                "M" if !*from_mac => {
-                    list_page = 0;
-                    next_screen = Some(Screen::Mac);
-                }
-                "B" => {
-                    list_page = 0;
-                    next_screen = Some(if *from_mac {
-                        Screen::Mac
-                    } else {
-                        Screen::Xtream
-                    })
-                }
-                _ => {}
             },
             Screen::MacProvider { portal, mac } => match choice.as_str() {
                 "1" => {
@@ -231,7 +257,7 @@ fn main() {
                         }
                     }
                 }
-                "M" => next_screen = Some(Screen::More { from_mac: false }),
+                "M" => next_screen = Some(open_more(false, screens::more::Page::Hub)),
                 "Q" => break,
                 other => next_screen = open_xtream_session(other, &mut list_page),
             },
@@ -431,6 +457,10 @@ fn choice_screen(portal: String, mac: String, page: usize, reason: &str) -> Scre
     }
 
     Screen::Mac
+}
+
+fn open_more(from_mac: bool, page: screens::more::Page) -> Screen {
+    Screen::More { from_mac, page }
 }
 
 fn provider_screen(portal: String, mac: String) -> Screen {

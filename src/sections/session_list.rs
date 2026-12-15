@@ -63,19 +63,23 @@ pub fn render(rows: &[Row]) {
 
 /// `domain_account`, trimmed so the account suffix stays visible inside the column.
 pub(crate) fn provider_label(portal: &str, kind: &str, account: &str) -> String {
+    provider_label_fit(portal, kind, account, COL_PROVIDER)
+}
+
+pub(crate) fn provider_label_fit(portal: &str, kind: &str, account: &str, width: usize) -> String {
     let suffix = account_suffix(kind, account);
     let suffix_len = suffix.chars().count();
 
     if suffix.is_empty() {
-        return domain_of(portal).chars().take(COL_PROVIDER).collect();
+        return domain_of(portal).chars().take(width).collect();
     }
 
     // No room for the domain: keep the account alone rather than a stray "_".
-    if suffix_len + 1 >= COL_PROVIDER {
-        return suffix.chars().take(COL_PROVIDER).collect();
+    if suffix_len + 1 >= width {
+        return suffix.chars().take(width).collect();
     }
 
-    let domain_room = COL_PROVIDER - suffix_len - 1;
+    let domain_room = width - suffix_len - 1;
     let domain: String = domain_of(portal).chars().take(domain_room).collect();
 
     format!("{domain}_{suffix}")
